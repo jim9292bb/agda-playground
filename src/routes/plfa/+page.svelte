@@ -58,8 +58,18 @@ function syncChapterUrl() {
   if (url.href !== window.location.href) replaceState(url, {})
 }
 
-afterNavigate(() => {
+afterNavigate(navigation => {
   routerReady = true
+  // A cross-chapter link in a chapter's text (?chapter=Naturals) navigates
+  // within this page: open the chapter it names.
+  if (navigation.type === 'link') {
+    const id = new URL(window.location.href).searchParams.get('chapter')
+    const chapter = plfaChapters.find(c => c.id === id)
+    if (chapter && chapter.id !== selectedChapterId) {
+      selectPlfaChapter(chapter)
+      return
+    }
+  }
   syncChapterUrl()
 })
 

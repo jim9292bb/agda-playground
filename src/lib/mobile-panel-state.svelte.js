@@ -41,9 +41,11 @@ export class MobilePanelState {
     this.#collapsedOverride = false
   }
 
-  /** A query result or diagnostic arrived. */
+  /** A query result or diagnostic arrived: show it, even if the panel was
+   *  collapsed (by hand or for the keyboard), or nothing visibly happens. */
   showMessages = () => {
     this.tab = 'messages'
+    this.#collapsedOverride = false
   }
 
   /**

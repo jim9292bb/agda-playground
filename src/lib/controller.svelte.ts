@@ -494,6 +494,17 @@ export class AgdaController {
     await this._syncStringToDrive(truncated)
   }
 
+  /** Puts `doc` in the drive file without telling Agda or the LSP client. */
+  private async _writeDriveFile(doc: string) {
+    if (this.driveIsLocked) return
+    this.driveIsLocked = true
+    try {
+      await this._ensureBackend().syncSourceFile(doc)
+    } finally {
+      this.driveIsLocked = false
+    }
+  }
+
   private async _syncStringToDrive(doc: string) {
     if (this.driveIsLocked) {
       throw new Error('drive lock is already acquired')
@@ -633,9 +644,17 @@ export class AgdaController {
     const key = `${getAgdaDocumentVersion(view.state)}:${blockIndex}`
     if (!force && key === this._lastLoadedBlockKey) return
 
-    const truncated = truncateToBlock(view.state.doc.toString(), blocks, blockIndex)
+    const full = view.state.doc.toString()
+    const truncated = truncateToBlock(full, blocks, blockIndex)
     await this._syncTruncatedStringToDrive(truncated)
-    await this._loadAndHighlightCurrentDrive()
+    try {
+      await this._loadAndHighlightCurrentDrive()
+    } finally {
+      // Hover type-checks the file on the drive (ALS onHover), so leaving
+      // the prefix there made every name in a later cell "Not in scope".
+      // Agda's interaction state comes from the Load above, not the file.
+      if (truncated !== full) await this._writeDriveFile(full)
+    }
     this._lastLoadedBlockKey = key
   }
 

@@ -48,6 +48,14 @@ ab eval "(() => {
 })()"
 ab wait 1200 >/dev/null
 
+# The first hover after a Load type-checks the whole chapter on the drive
+# (a few seconds for Naturals); wait for the tooltip to finish loading.
+for _ in $(seq 1 30); do
+  loading="$(ab eval "!!document.querySelector('.cm-lsp-hover-tooltip--loading')")"
+  [[ "$loading" == *"true"* ]] || break
+  ab wait 500 >/dev/null
+done
+
 ab eval "(() => {
   const tooltip = document.querySelector('.cm-lsp-hover-tooltip')
   if (!tooltip) throw new Error('No hover tooltip appeared')

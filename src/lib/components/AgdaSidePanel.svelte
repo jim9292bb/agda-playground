@@ -64,6 +64,29 @@ const summary = $derived.by(() => {
   return { id: '', text: lastLine || 'No goals.' }
 })
 
+// Read out to screen readers (WCAG 4.1.3 Status Messages): what was just
+// added to the log (a whole multi-line error included), after a query
+// result that arrived with it. The Log tab's own role=log is unmounted
+// whenever results switch the panel to Queries or Errors, so this region
+// lives here, always mounted.
+let announcement = $state('')
+// plain: nothing reacts to these
+/** @type {number | null} */
+let announcedQueryId = null
+let announcedLog = ''
+$effect(() => {
+  const log = textboxContent
+  untrack(() => {
+    const added = log.startsWith(announcedLog) ? log.slice(announcedLog.length) : log
+    announcedLog = log
+    const latest = agdaController.queryResults[0]
+    const fresh = latest && latest.id !== announcedQueryId ? `${latest.label}: ${latest.content}. ` : ''
+    if (latest) announcedQueryId = latest.id
+    const text = (fresh + added).trim()
+    if (text) announcement = text
+  })
+})
+
 // The storage key is fixed for the page's lifetime.
 let goalsShare = $state(untrack(() => loadSplitRatio(splitStorageKey, 0.5, [0.2, 0.85])))
 $effect(() => saveSplitRatio(splitStorageKey, goalsShare))
@@ -94,6 +117,7 @@ $effect(() => saveSplitRatio(splitStorageKey, goalsShare))
      collapsed, the switch gives way to a one-line summary. Both bodies stay
      mounted (Messages keeps its log and scroll position). -->
 <section class="agda-side-panel" class:mobile={Boolean(mobile)} aria-label="Agda panel" data-als-status={agdaController.alsWorkerStatus}>
+  <div class="sr-only" role="status" aria-live="polite" data-announcement>{announcement}</div>
   {#if mobile}
     <div class="mobile-panel-bar">
       <button
@@ -308,6 +332,14 @@ $effect(() => saveSplitRatio(splitStorageKey, goalsShare))
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 </style>

@@ -768,6 +768,17 @@ $effect(() => saveSplitRatio(LS_WORKSPACE_SPLIT_KEY, desktopSplit))
 // Phones: the editor over a collapsible Goals / Messages panel.
 const mobilePanel = new MobilePanelState()
 $effect(() => mobilePanel.watchKeyboard(window))
+// A command that failed (Give, Case split, ...) says so only in the log:
+// on a phone, show it rather than leave the panel collapsed over it.
+let previousLogLength = 0
+$effect(() => {
+  const added = textboxContent.slice(previousLogLength)
+  previousLogLength = textboxContent.length
+  if (/ failed: /.test(added) && untrack(() => isMobile)) {
+    selectedMessageTab = 'log'
+    mobilePanel.showMessages()
+  }
+})
 
 // Auto-switch the Messages tab to whichever kind of result just arrived --
 // matches agda-mode-vscode's single-panel model (State__View.Panel.display
@@ -822,6 +833,7 @@ let aboutPanelVisible = $state(false)
 /** @type {HTMLInputElement} */
 let fileInput
 const shortcutOverrideState = new ShortcutOverridesState(LS_SHORTCUT_OVERRIDES_KEY)
+$effect(() => shortcutOverrideState.watchOtherTabs(window))
 let chordTable = $derived([
   ...reservedChordSequences,
   ...shortcutOverrideState.registry.flatMap(shortcut =>

@@ -28,10 +28,28 @@ export class ShortcutOverridesState {
     this.drafts = { ...initial }
   }
 
-  /** Resets drafts to the saved overrides, e.g. when the panel opens. */
+  /** Resets drafts to the saved overrides, e.g. when the panel opens --
+   *  read again from storage, where another tab may have saved since. */
   beginEditing = () => {
+    this.overrides = loadShortcutOverrides(this.#storageKey)
     this.drafts = { ...this.overrides }
     this.message = ''
+  }
+
+  /**
+   * Follows overrides another tab saves, so this tab runs them too and a
+   * later Save here doesn't drop them.
+   * @param {Window} win
+   * @returns {() => void} stops watching
+   */
+  watchOtherTabs(win) {
+    /** @param {StorageEvent} event */
+    const listener = event => {
+      if (event.key !== this.#storageKey) return
+      this.overrides = loadShortcutOverrides(this.#storageKey)
+    }
+    win.addEventListener('storage', listener)
+    return () => win.removeEventListener('storage', listener)
   }
 
   /**
