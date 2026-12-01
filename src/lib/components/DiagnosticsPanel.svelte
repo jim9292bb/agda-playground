@@ -9,6 +9,7 @@ let { diagnostics, agdaController } = $props()
 
 /** @param {import('$lib/agda/diagnostics').AgdaDiagnostic} diagnostic */
 function formatDiagnosticLocation(diagnostic) {
+  if (diagnostic.line == null || diagnostic.column == null) return ''
   const start = `${diagnostic.filepath}:${diagnostic.line}.${diagnostic.column}`
   if (diagnostic.endLine == null || diagnostic.endColumn == null) return start
   if (diagnostic.endLine === diagnostic.line) return `${start}-${diagnostic.endColumn}`
@@ -35,26 +36,42 @@ function focusDiagnostic(diagnostic) {
   <header class="diagnostics-panel-title">Diagnostics</header>
   {#if diagnostics.length}
     <div class="diagnostics-list">
-        {#each diagnostics as diagnostic (`${diagnostic.filepath}:${diagnostic.line}:${diagnostic.column}:${diagnostic.message}`)}
-          <button
-            class:clickable={canFocusDiagnostic(diagnostic)}
-            class:error={diagnostic.severity === 'error'}
-            class:warning={diagnostic.severity === 'warning'}
-            class="diagnostic-card"
-            type="button"
-            disabled={!canFocusDiagnostic(diagnostic)}
-            aria-label={`Jump to ${formatDiagnosticLocation(diagnostic)}`}
-            onclick={() => focusDiagnostic(diagnostic)}
-          >
+        {#each diagnostics as diagnostic, index (`${index}:${diagnostic.filepath}:${diagnostic.line}:${diagnostic.column}:${diagnostic.message}`)}
+          {#snippet cardBody()}
             <div class="diagnostic-meta">
               <strong>{diagnostic.severity}</strong>
               {#if diagnostic.code}
                 <code>{diagnostic.code}</code>
               {/if}
             </div>
-            <div class="diagnostic-location">{formatDiagnosticLocation(diagnostic)}</div>
+            {#if formatDiagnosticLocation(diagnostic)}
+              <div class="diagnostic-location">{formatDiagnosticLocation(diagnostic)}</div>
+            {/if}
             <pre>{diagnostic.message}</pre>
-          </button>
+          {/snippet}
+          <!-- The card's own text (severity, code, location, message) is its
+               accessible name: an aria-label would replace it and hide the
+               message from screen readers. -->
+          {#if canFocusDiagnostic(diagnostic)}
+            <button
+              class="diagnostic-card clickable"
+              class:error={diagnostic.severity === 'error'}
+              class:warning={diagnostic.severity === 'warning'}
+              type="button"
+              title={`Jump to ${formatDiagnosticLocation(diagnostic)}`}
+              onclick={() => focusDiagnostic(diagnostic)}
+            >
+              {@render cardBody()}
+            </button>
+          {:else}
+            <div
+              class="diagnostic-card"
+              class:error={diagnostic.severity === 'error'}
+              class:warning={diagnostic.severity === 'warning'}
+            >
+              {@render cardBody()}
+            </div>
+          {/if}
         {/each}
     </div>
   {:else}

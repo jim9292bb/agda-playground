@@ -36,7 +36,7 @@ function copyCurrentTab() {
     ? textboxContent.trimEnd()
     : selectedMessageTab === 'queries'
       ? agdaController.queryResults.map(r => `${r.label}\n${r.content}`).join('\n\n')
-      : agdaDiagnostics.map(d => `${d.filepath}:${d.line}:${d.column}: ${d.severity}: ${d.message}`).join('\n\n')
+      : agdaDiagnostics.map(d => `${d.line == null ? '' : `${d.filepath}:${d.line}:${d.column}: `}${d.severity}: ${d.message}`).join('\n\n')
   navigator.clipboard?.writeText(text).then(() => {
     copied = true
     clearTimeout(copiedTimer)

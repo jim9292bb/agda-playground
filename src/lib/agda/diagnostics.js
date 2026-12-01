@@ -2,9 +2,9 @@ import { offsetTable, mapUtf8Pos } from '$lib/codemirror/offsets'
 
 /**
  * @typedef AgdaDiagnostic
- * @prop {string} filepath
- * @prop {number} line
- * @prop {number} column
+ * @prop {string} filepath empty when Agda gave no location
+ * @prop {number | undefined} line undefined when Agda gave no location
+ * @prop {number | undefined} column
  * @prop {number | undefined} [endLine]
  * @prop {number | undefined} [endColumn]
  * @prop {'error' | 'warning'} severity
@@ -45,6 +45,30 @@ export function parseAgdaDiagnostic(message, defaultSeverity = 'error') {
 }
 
 /**
+ * Like parseAgdaDiagnostic, but an error or warning without a location
+ * (e.g. "Failed to solve the following constraints", which Agda reports
+ * with an empty range) is kept too, unlocated -- agda-mode-vscode lists
+ * every error and warning, located or not.
+ * @param {string} message
+ * @param {'error' | 'warning'} [defaultSeverity]
+ * @returns {AgdaDiagnostic}
+ */
+export function toAgdaDiagnostic(message, defaultSeverity = 'error') {
+  const located = parseAgdaDiagnostic(message, defaultSeverity)
+  if (located) return located
+  // Agda >= 2.8 still opens with "error: [Code]" / "warning: -W[no]Name".
+  const match = message.match(/^\s*(error|warning):\s*(?:\[([^\]]+)\]|-W\[no\](\S+))?\s*([\s\S]*)$/i)
+  return {
+    filepath: '',
+    line: undefined,
+    column: undefined,
+    severity: match ? (match[1].toLowerCase() === 'warning' ? 'warning' : 'error') : defaultSeverity,
+    code: match ? (match[2] ?? match[3]) : undefined,
+    message: (match ? match[4] : message).trim(),
+  }
+}
+
+/**
  * @param {import('@codemirror/state').EditorState} state
  * @param {number} position
  */
@@ -62,13 +86,14 @@ function clampAgdaUtf8Position(state, position) {
  */
 export function diagnosticToAgdaUtf8Position(state, diagnostic) {
   const { text: utf8Text, doc } = state.field(offsetTable)
-  const lineNumber = Math.max(1, Math.min(diagnostic.line, doc.lines))
+  const lineNumber = Math.max(1, Math.min(diagnostic.line ?? 1, doc.lines))
   const sourceLine = doc.line(lineNumber)
   const utf8Line = utf8Text.lineUTF8(lineNumber)
-  const column = Math.max(1, diagnostic.column)
-  const prefix = Array.from(sourceLine.text).slice(0, column - 1).join('')
-  const prefixUtf8Length = new TextEncoder().encode(prefix).byteLength
-  return clampAgdaUtf8Position(state, utf8Line.from + prefixUtf8Length)
+  const column = Math.max(1, diagnostic.column ?? 1)
+  // Agda's columns and the offset table both count code points (the "utf8"
+  // in offsets.js's names notwithstanding), not UTF-8 bytes.
+  const prefixLength = Math.min(column - 1, Array.from(sourceLine.text).length)
+  return clampAgdaUtf8Position(state, utf8Line.from + prefixLength)
 }
 
 /**

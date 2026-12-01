@@ -323,6 +323,51 @@ describe('ResponseJSONRaw > DisplayInfo', () => {
     expect(controller.lastAgdaDiagnostics).toHaveLength(1)
   })
 
+  it('lists the warnings of a Load that has no errors', () => {
+    const { controller, handlers } = makeSetup('')
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({
+      kind: 'DisplayInfo',
+      info: {
+        kind: 'AllGoalsWarnings',
+        errors: [],
+        warnings: [{ message: '/source.agda:9,1-8\nUnreachable clause' }],
+        visibleGoals: [],
+        invisibleGoals: [],
+      },
+    }))
+    expect(controller.lastAgdaDiagnostics).toMatchObject([{ severity: 'warning', line: 9 }])
+  })
+
+  it('keeps an error without a location in the diagnostics', () => {
+    const { controller, handlers } = makeSetup('')
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({
+      kind: 'DisplayInfo',
+      info: {
+        kind: 'AllGoalsWarnings',
+        errors: [{ message: 'error: [UnsolvedConstraints]\nFailed to solve the following constraints:' }],
+        warnings: [],
+        visibleGoals: [],
+        invisibleGoals: [],
+      },
+    }))
+    expect(controller.lastAgdaDiagnostics).toMatchObject([{ severity: 'error', line: undefined, code: 'UnsolvedConstraints' }])
+  })
+
+  it('shows and lists the warnings that come with a fatal error', () => {
+    const { view, controller, handlers } = makeSetup('')
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({
+      kind: 'DisplayInfo',
+      info: {
+        kind: 'Error',
+        error: { message: '/source.agda:12,7-10\nSet₁ !=< Bool' },
+        warnings: [{ message: '/source.agda:9,1-8\nUnreachable clause' }],
+      },
+    }))
+    expect(controller.lastAgdaDiagnostics).toMatchObject([{ severity: 'error', line: 12 }, { severity: 'warning', line: 9 }])
+    const shown = view.dispatchLog.map(spec => /** @type {any} */ (spec.effects)?.value?.message ?? '').join('')
+    expect(shown).toContain('Unreachable clause')
+  })
+
   it("records Solve's SolveAll answer for the controller to give", () => {
     const { controller, handlers } = makeSetup('')
     handlers.ResponseJSONRaw?.(/** @type {any} */ ({

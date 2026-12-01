@@ -4,7 +4,7 @@ import { buildHighlightEffects, highlightState } from './highlight'
 import { buildGoalTransaction, buildLegacyGoalTransaction } from './goals'
 import { getAgdaGoalById, goalToLegacyRange } from './goal-state'
 import { removeGoalBoundary, replaceGoal, replaceGoalClause } from './editor-mutations'
-import { focusAgdaUtf8Position, parseAgdaDiagnostic } from './diagnostics'
+import { focusAgdaUtf8Position, toAgdaDiagnostic } from './diagnostics'
 import { formatConstraints } from './constraints'
 
 /** @import { EditorView } from '@codemirror/view' */
@@ -248,11 +248,26 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     }
   }
 
+  /**
+   * The warnings that come with an Error (JSONTop: getAllWarningsOfTCErr).
+   * @param {{warnings?: unknown[]}} info
+   * @returns {string[]}
+   */
+  function errorWarningMessages(info) {
+    return (info.warnings ?? [])
+      .map(w => typeof w === 'string' ? w : /** @type {{message?: unknown}} */ (w)?.message)
+      .filter(/** @returns {m is string} */ m => typeof m === 'string' && m.length > 0)
+  }
+
   /** @param {Agda._Info} info */
   function formatDisplayInfo(info) {
     switch (info.kind) {
-      case 'Error':
-        return info.error.message
+      case 'Error': {
+        // Agda reports the warnings it had met with the error (native Emacs
+        // mode shows them under "Warnings" in the same *Error* buffer).
+        const warnings = errorWarningMessages(info)
+        return [info.error.message, ...warnings].join('\n\n')
+      }
       case 'AllGoalsWarnings': {
         const parts = []
         for (const err of info.errors ?? []) parts.push(err.message)
@@ -282,11 +297,6 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
   /** @param {number | Agda._InteractionPoint} interactionPoint */
   function getInteractionPointId(interactionPoint) {
     return typeof interactionPoint === 'number' ? interactionPoint : interactionPoint.id
-  }
-
-  /** @param {import('./diagnostics').AgdaDiagnostic | null} diagnostic */
-  function isAgdaDiagnostic(diagnostic) {
-    return diagnostic != null
   }
 
   /** @type {Partial<Record<ALSResponseType, (this: ALSMessageRouter, contents: any) => void>>} */
@@ -378,17 +388,20 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
       }
       if (info.kind === 'Error') {
         controller.lastAgdaError = message
-        controller.lastAgdaDiagnostics = [parseAgdaDiagnostic(info.error.message, 'error')]
-          .filter(isAgdaDiagnostic)
-      } else if (info.kind === 'AllGoalsWarnings' && (info.errors?.length ?? 0) > 0) {
-        // Agda's non-fatal errors (unsolved metas or constraints): shown and
-        // marked in the editor, but the command that reported them still
-        // did its job -- a Give that worked, or Show goals itself -- so they
-        // don't fail it, as in agda-mode-vscode's "All Goals, Errors" panel.
         controller.lastAgdaDiagnostics = [
-          ...(info.errors ?? []).map(e => parseAgdaDiagnostic(e.message, 'error')),
-          ...(info.warnings ?? []).map(w => parseAgdaDiagnostic(w.message, 'warning')),
-        ].filter(isAgdaDiagnostic)
+          toAgdaDiagnostic(info.error.message, 'error'),
+          ...errorWarningMessages(info).map(w => toAgdaDiagnostic(w, 'warning')),
+        ]
+      } else if (info.kind === 'AllGoalsWarnings') {
+        // Agda's non-fatal errors (unsolved metas or constraints) and its
+        // warnings: listed in the Errors tab, but the command that reported
+        // them still did its job -- a Give that worked, or Show goals itself
+        // -- so they don't fail it, as in agda-mode-vscode's "All Goals,
+        // Errors" panel. A warnings-only Load lists its warnings too.
+        controller.lastAgdaDiagnostics = [
+          ...(info.errors ?? []).map(e => toAgdaDiagnostic(e.message, 'error')),
+          ...(info.warnings ?? []).map(w => toAgdaDiagnostic(w.message, 'warning')),
+        ]
       }
       if (!controller.suppressDisplayInfo) {
         const queryResult = getQueryResult(info)
