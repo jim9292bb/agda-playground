@@ -43,6 +43,13 @@ open_case_split_prompt
 assert_log_contains "Case split: enter command input in the Goals panel." "Case split opens command input panel"
 
 # ── Empty input is rejected without closing the prompt ───────────────────────
+# Case split accepts empty input (split on the result), so check the
+# rejection with Infer type, whose prompt needs an expression.
+cancel_command_prompt
+ab wait 500 >/dev/null
+run_agda_chord_at_cell_goal 0 0 "d" "KeyD"
+ab wait 1000 >/dev/null
+assert_command_prompt "Input for Infer type"
 submit_command_prompt "   "
 ab wait 300 >/dev/null
 ab eval "(() => {
@@ -52,6 +59,9 @@ ab eval "(() => {
   return { ok: true }
 })()"
 echo "PASS empty input shows an error and keeps the prompt open"
+cancel_command_prompt
+ab wait 500 >/dev/null
+open_case_split_prompt
 
 # ── Cancel ───────────────────────────────────────────────────────────────────
 cancel_command_prompt
