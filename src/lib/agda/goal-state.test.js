@@ -107,3 +107,11 @@ describe('extractGoalInput', () => {
     expect(extractGoalInput('not a goal')).toBe('not a goal')
   })
 })
+
+describe('mergeGoalInfos context reset', () => {
+  it('keeps a known context when none is given, and forgets it on null', () => {
+    const current = [{ id: 1, type: 'N', context: 'x : ?0' }]
+    expect(mergeGoalInfos(current, [{ id: 1, type: 'N' }])[0].context).toBe('x : ?0')
+    expect(mergeGoalInfos(current, [{ id: 1, type: 'N', context: null }])[0].context).toBeUndefined()
+  })
+})

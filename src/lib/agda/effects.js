@@ -32,7 +32,7 @@ export const clearGoals = StateEffect.define()
  * @prop {number | string} id
  * @prop {string} [range]
  * @prop {string} [type]
- * @prop {string} [context]
+ * @prop {string | null} [context] null: forget the one known
  */
 /** @type {StateEffectType<GoalInfo[]>} */
 export const setGoalInfo = StateEffect.define()

@@ -21,6 +21,9 @@ import { pinnedPositions, pinPosition, unpinPosition } from '$lib/codemirror/pin
  *   "<label> failed" (Agda already ran the command).
  * @prop {() => void} [onFailure]
  *   Called when building or running the interaction throws.
+ * @prop {boolean} [allowEmptyInput]
+ *   The input prompt may be submitted empty (Case split: empty splits on
+ *   the result, Emacs's "empty for split on result").
  */
 
 /**

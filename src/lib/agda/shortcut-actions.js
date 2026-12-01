@@ -278,7 +278,7 @@ export function dispatchAgdaShortcut(shortcut, host, prefixCount = 0) {
         const goal = requireGoal(context)
         pendingCaseSplit.set(goal)
         return makeCaseCommand(goal, context.range, input)
-      }, pendingCaseSplit.hooks)
+      }, { ...pendingCaseSplit.hooks, allowEmptyInput: true })
       break
     case 'compute':
       host.runWithInputPrompt(label, (context, input) => {

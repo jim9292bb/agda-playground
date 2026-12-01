@@ -32,7 +32,7 @@ import {
  * @prop {number | string} id
  * @prop {string} [range]
  * @prop {string} [type]
- * @prop {string} [context]
+ * @prop {string | null} [context] null: forget the one known (see mergeGoalInfos)
  */
 
 /**
@@ -122,7 +122,9 @@ export function mergeGoalInfos(current, incoming) {
       ...goal,
       type: goal.type ?? goalsById.get(goal.id)?.type,
       range: goal.range ?? goalsById.get(goal.id)?.range,
-      context: goal.context ?? goalsById.get(goal.id)?.context,
+      // null clears it: an AllGoalsWarnings (after a Load, Give, ...) says
+      // the context may have changed, so it is fetched again.
+      context: goal.context === null ? undefined : (goal.context ?? goalsById.get(goal.id)?.context),
     })
   }
   return [...goalsById.values()]
@@ -135,7 +137,7 @@ export function mergeGoalInfos(current, incoming) {
  */
 function metadataForGoal(infos, id) {
   const info = infos.find(goal => goal.id === id)
-  return info ? { range: info.range, type: info.type, context: info.context } : {}
+  return info ? { range: info.range, type: info.type, context: info.context ?? undefined } : {}
 }
 
 /**
@@ -262,7 +264,8 @@ export const agdaGoalState = StateField.define({
             ...goal,
             range: metadata.get(goal.id)?.range ?? goal.range,
             type: metadata.get(goal.id)?.type ?? goal.type,
-            context: metadata.get(goal.id)?.context ?? goal.context,
+            // merged already decided (a null in the effect cleared it)
+            context: metadata.has(goal.id) ? metadata.get(goal.id)?.context ?? undefined : goal.context,
           })),
         }
       } else if (effect.is(removeGoalInfo)) {

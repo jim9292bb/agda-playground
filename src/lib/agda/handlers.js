@@ -119,6 +119,10 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
       id: getConstraintId(goal.constraintObj),
       range: formatRange(goal.constraintObj.range?.[0]),
       type: 'type' in goal ? goal.type : undefined,
+      // AllGoalsWarnings carries types but no contexts; a context fetched
+      // earlier may name a goal that is gone now (x : ?0 after ?0 was
+      // given), so drop it and let the Goals panel fetch it again.
+      context: null,
     }
   }
 

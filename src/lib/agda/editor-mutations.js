@@ -64,7 +64,9 @@ function goalContent(goalText) {
  */
 function convertBareGoalMarkers(editorView, text) {
   const expanded = expandStandaloneQuestionMarks(text)
-  if (expanded === text) return text
+  // A `{! !}` already in the given text is a new goal too (Agda reports it
+  // after the Give); the reload registers it, as for an expanded `?`.
+  if (expanded === text && !text.includes('{!')) return text
   editorView.dom.dispatchEvent(new CustomEvent('agda-reload-needed', {
     bubbles: true,
     detail: { reason: 'give-with-new-goal' },

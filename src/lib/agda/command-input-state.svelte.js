@@ -98,7 +98,7 @@ export class CommandInputState {
       if (!prompt || !state) return
 
       const input = prompt.value.trim()
-      if (!input) {
+      if (!input && !prompt.hooks?.allowEmptyInput) {
         this.error = 'Enter an expression before submitting.'
         return
       }
