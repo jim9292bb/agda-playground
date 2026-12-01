@@ -44,6 +44,11 @@ type IMActive = {
 }
 type IMState = { active: false } | IMActive
 
+function continuesSequenceHere(sequence: string): boolean {
+  const { candidates, further } = lookupTrie(keymapData as TrieNode, sequence)
+  return candidates.length > 0 || further
+}
+
 function computeState(sequence: string, prevIdx: number): Omit<IMActive, 'active' | 'from'> {
   const { candidates, further, keySuggestions } = lookupTrie(keymapData as TrieNode, sequence)
   const candidateIndex = prevIdx < candidates.length ? prevIdx : 0
@@ -227,18 +232,22 @@ export function attachAgdaIM(el: HTMLInputElement): () => void {
     if (key === 'ArrowUp')              { e.preventDefault(); selectCandidate(im.candidateIndex - PAGE_SIZE); return }
     if (key === 'ArrowDown')            { e.preventDefault(); selectCandidate(im.candidateIndex + PAGE_SIZE); return }
 
-    if (/^[1-9]$/.test(key) && im.candidates.length > 1) {
+    if (/^[1-9]$/.test(key) && im.candidates.length > 1 && !continuesSequenceHere(im.sequence + key)) {
       e.preventDefault()
       const page = Math.floor(im.candidateIndex / PAGE_SIZE)
       selectCandidate(page * PAGE_SIZE + Number(key) - 1)
       return
     }
 
-    if (key.length === 1) { e.preventDefault(); appendChar(key); return }
+    // A key that doesn't extend the sequence commits the symbol and is then
+    // typed as itself (appendChar returns false), like the editor's IM.
+    if (key.length === 1) { if (appendChar(key)) e.preventDefault(); return }
   }
 
+  // Leaving the prompt (clicking Run, say) keeps the symbol it shows, as
+  // the editor's IM does when the caret moves away.
   function onBlur() {
-    if (im.active) cancel()
+    if (im.active) confirm()
   }
 
   el.addEventListener('keydown', onKeydown)

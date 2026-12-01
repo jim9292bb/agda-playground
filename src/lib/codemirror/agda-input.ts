@@ -27,6 +27,12 @@ function lookupTrie(root: TrieNode, sequence: string): {
   }
 }
 
+/** Whether `sequence` is a known input sequence or the start of one. */
+export function continuesSequence(sequence: string): boolean {
+  const { candidates, further } = lookupTrie(keymapData as TrieNode, sequence)
+  return candidates.length > 0 || further
+}
+
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
@@ -361,6 +367,10 @@ export function agdaInputMethod(): Extension {
       run: (view: EditorView) => {
         const im = view.state.field(imStateField)
         if (!im.active || im.candidates.length <= 1) return false
+        // A digit that continues the sequence (\b1 -> 𝟙, \frac13 -> ⅓) is
+        // typed, not taken as a candidate index (agda-mode-vscode
+        // Translator.res: only when the longer sequence has no translation).
+        if (continuesSequence(im.sequence + String(n))) return false
         const page = Math.floor(im.candidateIndex / PAGE_SIZE)
         return navigateCandidate(view, page * PAGE_SIZE + n - 1)
       },

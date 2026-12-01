@@ -8,9 +8,29 @@ import {highlightCode} from "@lezer/highlight"
 
 import {Text} from "@codemirror/state"
 
+// The ALS fork reads an LSP position's `character` as a code-point column
+// (agda-web-agda-language-server Agda/Position.hs toOffset), not the UTF-16
+// one LSP defaults to and @codemirror/lsp-client sends; every non-BMP
+// character (𝔹, 𝕥, emoji) before it on the line shifted the hover one token
+// right. Convert both ways here.
+
+/** LSP position with a code-point column -> document offset. */
 export function fromPosition(doc: Text, pos: lsp.Position): number {
   const line = doc.line(pos.line + 1)
-  return line.from + pos.character
+  let offset = 0
+  let points = 0
+  while (points < pos.character && offset < line.text.length) {
+    const cp = line.text.codePointAt(offset)!
+    offset += cp > 0xffff ? 2 : 1
+    points++
+  }
+  return line.from + offset
+}
+
+/** Document offset -> LSP position with a code-point column. */
+export function toCodePointPosition(doc: Text, pos: number): lsp.Position {
+  const line = doc.lineAt(pos)
+  return { line: line.number - 1, character: Array.from(line.text.slice(0, pos - line.from)).length }
 }
 
 // import {escHTML} from "./text"
@@ -83,7 +103,7 @@ function hoverRequest(plugin: LSPPluginPriv, pos: number) {
   if (plugin.client.hasCapability("hoverProvider") === false) return Promise.resolve(null)
   plugin.client.sync()
   return plugin.client.request<lsp.HoverParams, lsp.Hover | null>("textDocument/hover", {
-    position: plugin.toPosition(pos),
+    position: toCodePointPosition(plugin.view.state.doc, pos),
     textDocument: {uri: plugin.uri},
   })
 }

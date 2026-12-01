@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import { Text } from '@codemirror/state'
-import { fromPosition, escHTML, singleCodeBlock } from './lsp-hover'
+import { fromPosition, escHTML, singleCodeBlock, toCodePointPosition } from './lsp-hover'
 
 describe('fromPosition', () => {
   it('converts a 0-based LSP {line, character} position to a document offset', () => {
@@ -51,5 +51,14 @@ describe('singleCodeBlock', () => {
   it('returns null for Markdown that is not one code block', () => {
     expect(singleCodeBlock('Some *text*')).toBeNull()
     expect(singleCodeBlock('intro\n```\ncode\n```\n')).toBeNull()
+  })
+})
+
+describe('code-point columns (as the ALS fork reads them)', () => {
+  it('counts a non-BMP character as one column both ways', () => {
+    const doc = Text.of(['𝕓𝕓𝕓 = idB 𝕥'])
+    const idB = doc.toString().indexOf('idB')
+    expect(toCodePointPosition(doc, idB)).toEqual({ line: 0, character: 6 })
+    expect(fromPosition(doc, { line: 0, character: 6 })).toBe(idB)
   })
 })
