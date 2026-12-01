@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 
-import { cleanShortcutOverrides, loadShortcutOverrides } from './shortcut-overrides'
+import { cleanShortcutOverrides, loadShortcutOverrides, splitUsableShortcutOverrides } from './shortcut-overrides'
 
 const KEY = 'test.shortcut-overrides'
 
@@ -53,5 +53,21 @@ describe('cleanShortcutOverrides', () => {
       give: '   ',
       'no-such-shortcut': 'C-c C-z',
     })).toEqual({ load: 'C-c C-x' })
+  })
+})
+
+describe('splitUsableShortcutOverrides', () => {
+  it('keeps a valid set as it is', () => {
+    expect(splitUsableShortcutOverrides({ give: 'Ctrl-c Ctrl-x Ctrl-g' }))
+      .toEqual({ usable: { give: 'Ctrl-c Ctrl-x Ctrl-g' }, unusable: [] })
+  })
+
+  it('drops an override whose chord a default now takes, keeping the rest', () => {
+    const { usable, unusable } = splitUsableShortcutOverrides({
+      'toggle-implicit-args': 'Ctrl-c Ctrl-=',
+      give: 'Ctrl-c Ctrl-x Ctrl-g',
+    })
+    expect(usable).toEqual({ give: 'Ctrl-c Ctrl-x Ctrl-g' })
+    expect(unusable).toEqual([expect.stringContaining('(Ctrl-c Ctrl-=)')])
   })
 })

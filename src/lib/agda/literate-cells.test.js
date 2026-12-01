@@ -201,6 +201,22 @@ describe('cellsFromParsedBlocks', () => {
     expect(cells[0].text).toBe('# Title\n\nSome prose.')
   })
 
+  it('is the inverse of assembleDocument for adjacent code cells and prose after code', () => {
+    const before = [
+      createMarkdownCell('Intro.'),
+      createCodeCell('data N : Set where\n  z : N'),
+      createCodeCell('a : N\na = z'),
+      createMarkdownCell('Tail text.'),
+      createCodeCell('b : N\nb = z'),
+    ]
+    let text = assembleDocument(before)
+    for (let round = 0; round < 3; round++) {
+      const cells = cellsFromParsedBlocks(text, parseLiterateBlocks(text))
+      expect(cells.map(c => [c.type, c.text])).toEqual(before.map(c => [c.type, c.text]))
+      text = assembleDocument(cells)
+    }
+  })
+
   it('keeps all content for an unterminated trailing code fence', () => {
     const text = 'prose\n\n```agda\nfoo : Set\n'
     const blocks = parseLiterateBlocks(text)

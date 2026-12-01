@@ -258,21 +258,29 @@ export function normalizeLineEndings(text) {
  * @returns {LiterateCell[]}
  */
 export function cellsFromParsedBlocks(text, blocks) {
-  // assembleDocument ends a trailing code cell with a blank line, which the
-  // parser returns as one more, empty markdown block: drop it, or every
-  // reload of a notebook ending in code grew an empty cell.
-  const last = blocks[blocks.length - 1]
-  if (blocks.length > 1 && last.type === 'markdown' && text.slice(last.from, last.to).trim() === '') {
-    blocks = blocks.slice(0, -1)
-  }
-  return blocks.map(block => {
-    const slice = text.slice(block.from, block.to)
-    if (block.type === 'markdown') return createMarkdownCell(neutralizeFenceLines(slice.replace(/\n+$/, ''), 'markdown'))
+  /** @type {LiterateCell[]} */
+  const cells = []
+  blocks.forEach((block, index) => {
+    let slice = text.slice(block.from, block.to)
+    if (block.type === 'markdown') {
+      // assembleDocument ends a code cell with a blank line, which the
+      // parser puts at the start of the next block: drop it, or a reload
+      // added an empty cell after each code cell (before another code cell
+      // or at the end) and a markdown cell after code gained a newline on
+      // every Export -> Open.
+      if (blocks[index - 1]?.type === 'code') {
+        slice = slice.replace(/^\n/, '')
+        if (slice.trim() === '') return
+      }
+      cells.push(createMarkdownCell(neutralizeFenceLines(slice.replace(/\n+$/, ''), 'markdown')))
+      return
+    }
 
     const firstNewline = slice.indexOf('\n')
     const afterOpenFence = firstNewline === -1 ? slice.length : firstNewline + 1
     const closesWithFence = /\n```\n?$/.test(slice)
     const body = closesWithFence ? slice.slice(afterOpenFence).replace(/\n```\n?$/, '') : slice.slice(afterOpenFence).replace(/\n$/, '')
-    return createCodeCell(body)
+    cells.push(createCodeCell(body))
   })
+  return cells
 }

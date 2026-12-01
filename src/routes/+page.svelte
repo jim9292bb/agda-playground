@@ -831,6 +831,7 @@ let aboutPanelVisible = $state(false)
 /** @type {HTMLInputElement} */
 let fileInput
 const shortcutOverrideState = new ShortcutOverridesState(LS_SHORTCUT_OVERRIDES_KEY)
+if (shortcutOverrideState.unusableMessage) textboxContent += `${shortcutOverrideState.unusableMessage}\n`
 $effect(() => shortcutOverrideState.watchOtherTabs(window))
 let chordTable = $derived([
   ...reservedChordSequences,

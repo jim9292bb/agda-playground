@@ -469,7 +469,13 @@ function insertCellAfterActive(/** @type {import('$lib/agda/literate-cells').Lit
   })
   activeCellId = newCell.id
   if (enterEditMode && newCell.type === 'markdown') editingMarkdownCellId = newCell.id
-  void tick().then(() => cellViews.get(newCell.id)?.focus())
+  void tick().then(() => {
+    const view = cellViews.get(newCell.id)
+    if (!view) return
+    // Select a placeholder ("_new block_") so typing replaces it.
+    if (newCell.text) view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } })
+    view.focus()
+  })
 }
 
 function insertMarkdownBlock() {
@@ -915,7 +921,8 @@ function cellSyncExtensions(cellId, cellType) {
           agdaKeymap,
           agdaChordKeymap,
         ]
-      : []),
+      // Prose still needs the dark caret and selection on a dark page.
+      : [autoColorScheme()]),
   ]
 }
 
@@ -1269,6 +1276,7 @@ let aboutPanelVisible = $state(false)
 /** @type {HTMLInputElement} */
 let fileInput
 const shortcutOverrideState = new ShortcutOverridesState(LS_SHORTCUT_OVERRIDES_KEY)
+if (shortcutOverrideState.unusableMessage) textboxContent += `${shortcutOverrideState.unusableMessage}\n`
 $effect(() => shortcutOverrideState.watchOtherTabs(window))
 let chordTable = $derived([
   ...reservedChordSequences,

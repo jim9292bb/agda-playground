@@ -7,7 +7,7 @@
  */
 
 import { createAgdaShortcutRegistry, validateAgdaShortcutOverrides } from './shortcuts'
-import { cleanShortcutOverrides, loadShortcutOverrides } from './shortcut-overrides'
+import { cleanShortcutOverrides, loadShortcutOverrides, splitUsableShortcutOverrides } from './shortcut-overrides'
 
 export class ShortcutOverridesState {
   /** @type {Record<string, string>} */
@@ -15,6 +15,9 @@ export class ShortcutOverridesState {
   /** @type {Record<string, string>} */
   drafts = $state({})
   message = $state('')
+  /** Saved overrides not in use because they conflict: "Label (chord)".
+   *  @type {string[]} */
+  unusable = $state([])
   registry = $derived(createAgdaShortcutRegistry(this.overrides))
   draftValidation = $derived(validateAgdaShortcutOverrides(cleanShortcutOverrides(this.drafts)))
 
@@ -23,17 +26,33 @@ export class ShortcutOverridesState {
   /** @param {string} storageKey */
   constructor(storageKey) {
     this.#storageKey = storageKey
-    const initial = loadShortcutOverrides(storageKey)
-    this.overrides = initial
-    this.drafts = { ...initial }
+    this.drafts = { ...this.#loadSaved() }
+    this.message = this.unusableMessage
+  }
+
+  /**
+   * Reads the saved overrides and uses those that don't conflict; returns
+   * all of them, for the drafts, where Settings shows the conflict.
+   */
+  #loadSaved() {
+    const saved = loadShortcutOverrides(this.#storageKey)
+    const { usable, unusable } = splitUsableShortcutOverrides(saved)
+    this.overrides = usable
+    this.unusable = unusable
+    return saved
+  }
+
+  /** Says which saved overrides are not used, or ''. */
+  get unusableMessage() {
+    if (this.unusable.length === 0) return ''
+    return `Saved shortcut overrides not in use because they conflict with other shortcuts: ${this.unusable.join(', ')}. Change them in Settings > Commands.`
   }
 
   /** Resets drafts to the saved overrides, e.g. when the panel opens --
    *  read again from storage, where another tab may have saved since. */
   beginEditing = () => {
-    this.overrides = loadShortcutOverrides(this.#storageKey)
-    this.drafts = { ...this.overrides }
-    this.message = ''
+    this.drafts = { ...this.#loadSaved() }
+    this.message = this.unusableMessage
   }
 
   /**
@@ -46,7 +65,7 @@ export class ShortcutOverridesState {
     /** @param {StorageEvent} event */
     const listener = event => {
       if (event.key !== this.#storageKey) return
-      this.overrides = loadShortcutOverrides(this.#storageKey)
+      this.#loadSaved()
     }
     win.addEventListener('storage', listener)
     return () => win.removeEventListener('storage', listener)
@@ -78,6 +97,7 @@ export class ShortcutOverridesState {
     }
 
     this.overrides = cleaned
+    this.unusable = []
     this.drafts = { ...cleaned }
     localStorage.setItem(this.#storageKey, JSON.stringify(cleaned))
     this.message = Object.keys(cleaned).length
@@ -87,6 +107,7 @@ export class ShortcutOverridesState {
 
   reset = () => {
     this.overrides = {}
+    this.unusable = []
     this.drafts = {}
     localStorage.removeItem(this.#storageKey)
     this.message = 'Shortcut overrides reset to defaults.'

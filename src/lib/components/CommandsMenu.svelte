@@ -67,7 +67,11 @@ async function openMenu() {
   if (compact && toggleEl) compactTop = Math.round(toggleEl.getBoundingClientRect().bottom + 6)
   open = true
   await tick()
-  searchEl?.focus()
+  // On a phone, focusing the search field raises the on-screen keyboard,
+  // which covers the end of the list (the Goal commands). Focus the panel;
+  // the search field is a tap away.
+  if (compact) panelEl?.focus()
+  else searchEl?.focus()
 }
 
 /** @param {{ restoreFocus?: boolean }} [options] */
@@ -124,6 +128,9 @@ function onWindowKeydown(/** @type {KeyboardEvent} */ event) {
   if (event.defaultPrevented || event.isComposing) return
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
   if (event.key.toLowerCase() !== 'k') return
+  // An open modal dialog (Settings, About) owns the keyboard: opening the
+  // menu behind it would take focus out of the dialog.
+  if (document.querySelector('[aria-modal="true"]')) return
   event.preventDefault()
   if (open) closeMenu()
   else openMenu()
