@@ -28,6 +28,7 @@ import { getGoalAtPosition, getGoalRangeById } from '$lib/agda/goals'
 import {
   runAgdaShortcut as runAgdaShortcutShared,
   runAgdaShortcutWithInputPrompt as runAgdaShortcutWithInputPromptShared,
+  abortAgdaCommand,
 } from '$lib/agda/run-shortcut'
 import {
   advanceAgdaChord,
@@ -41,7 +42,6 @@ import {
 } from '$lib/agda/shortcuts'
 import { lookupChar, formatCodePoint } from '$lib/agda/input-lookup'
 import {
-  abortCommand,
   goalTypeContextCommand,
 } from '$lib/agda/commands'
 import { dispatchAgdaShortcut, MAX_PREFIX_COUNT } from '$lib/agda/shortcut-actions'
@@ -86,6 +86,11 @@ function runtimeSummary() {
 
 /** @param {string} profileLabel */
 async function onDeploymentProfileChange(profileLabel) {
+  // A prompt's goal belongs to the Agda being replaced: the new one starts
+  // with no goals (and an empty /source), so submitting it would fail.
+  if (profileLabel !== agdaController.selectedProfileLabel) {
+    commandInputState.abandon('the environment changed. Run the command again.')
+  }
   try {
     await agdaController.switchProfile(profileLabel)
   } catch (err) {
@@ -476,7 +481,7 @@ function handleAgdaChordKeydown(event, view) {
   if (result.id === '__unicode-lookup') {
     lookupUnicodeAtCursor(view)
   } else if (result.id === '__abort') {
-    sendAbort()
+    void abortAgdaCommand(agdaController, text => { textboxContent += text })
   } else {
     const shortcut = findAgdaShortcutById(result.id, shortcutOverrideState.registry)
     if (shortcut) runAgdaShortcutDefinition(shortcut, view, prefixCount)
@@ -655,9 +660,9 @@ function openAgdaFile(event) {
   const reader = new FileReader()
   reader.onload = () => {
     const { text, renamedFrom } = renameTopLevelModule(/** @type {string} */ (reader.result), 'source')
-    const view = agdaController.editorView
-    if (!view) return
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
+    // Like picking an example: the previous file's goals, errors and log
+    // don't describe this one.
+    replaceScratchpadSource(text, 'File loaded into editor. Click Load to type-check it.\n')
     if (renamedFrom) textboxContent += moduleRenamedMessage(renamedFrom, 'source.agda')
     // The editor no longer holds any example, so the picker shouldn't
     // highlight one.
@@ -683,13 +688,6 @@ function toggleImplicitArgsFromSettings() {
 
 function toggleIrrelevantArgsFromSettings() {
   runAgdaShortcutById('toggle-irrelevant-args')
-}
-
-function sendAbort() {
-  return /** @type {any} */(agdaController.lspClient).request('agda', {
-    tag: 'CmdReq',
-    contents: `IOTCM ${JSON.stringify(agdaController.currentFilePath)} NonInteractive Direct ${abortCommand()}`,
-  })
 }
 
 /** @param {number | string} goalId */

@@ -12,6 +12,7 @@ source "$SCRIPT_DIR/browser-literate-common.sh"
 # - / : Foo.agda with "module Foo where" failed (the buffer is
 #   /source.agda): the header is renamed to source; a .lagda.md was checked
 #   as plain Agda: it is refused with a pointer to the Notebook.
+# - / : Open kept the previous file's errors and log.
 # - notebook: an opened .agda file became one prose cell: it is one code
 #   cell.
 # - notebook: a ``` line typed in a code cell ended the Agda block (and a
@@ -26,8 +27,19 @@ cells_json() {
 # --- / : Open ---
 APP_URL="$ROOT_APP_URL" open_app
 start_als
+# Open used to keep the previous file's errors and log.
+set_editor_fixture "test-fixtures/agda/error-not-in-scope.agda" >/dev/null
+load_agda >/dev/null 2>&1 || true
+wait_for_log_contains "Load failed" 30000
 ab upload 'input[type=file]' "$FIXTURES/Foo.agda" >/dev/null
 ab wait 800 >/dev/null
+ab eval "(() => {
+  const errorsTab = Array.from(document.querySelectorAll('.messages-tab-group .messages-tab')).find(b => b.textContent.trim().startsWith('Errors'))
+  if (/\\d/.test(errorsTab?.textContent ?? '')) throw new Error('Errors tab still counts the previous file: ' + errorsTab.textContent)
+  return { ok: true }
+})()"
+assert_log_not_contains "NotInScope" "Open clears the previous file's log"
+assert_log_contains "File loaded into editor." "Open says the file was loaded"
 assert_log_contains "top-level module Foo was renamed to source" "Open explains the renamed module"
 assert_editor_contains "module source where" "the header is renamed"
 load_agda

@@ -29,8 +29,10 @@ import { getGoalAtPosition, getGoalRangeById } from '$lib/agda/goals'
 import {
   runAgdaShortcut as runAgdaShortcutShared,
   runAgdaShortcutWithInputPrompt as runAgdaShortcutWithInputPromptShared,
+  abortAgdaCommand,
 } from '$lib/agda/run-shortcut'
 import { parseLiterateBlocks } from '$lib/agda/literate-blocks'
+import { agdaUtf8PositionToCm, diagnosticToAgdaUtf8Position } from '$lib/agda/diagnostics'
 import { agdaFileKind, moduleRenamedMessage, renameTopLevelModule } from '$lib/agda/open-file'
 import {
   createMarkdownCell,
@@ -39,6 +41,7 @@ import {
   computeCellContentOffsets,
   computeCellWrapperOffsets,
   cellOffsetAtPos,
+  cellLocationAtPos,
   cellsFromParsedBlocks,
   normalizeLineEndings,
   fenceLineFixes,
@@ -68,7 +71,6 @@ import {
 } from '$lib/agda/shortcuts'
 import { lookupChar, formatCodePoint } from '$lib/agda/input-lookup'
 import {
-  abortCommand,
   goalTypeContextCommand,
 } from '$lib/agda/commands'
 import { dispatchAgdaShortcut, MAX_PREFIX_COUNT } from '$lib/agda/shortcut-actions'
@@ -172,6 +174,11 @@ function runtimeSummary() {
 
 /** @param {string} profileLabel */
 async function onDeploymentProfileChange(profileLabel) {
+  // A prompt's goal belongs to the Agda being replaced: the new one starts
+  // with no goals (and an empty /source), so submitting it would fail.
+  if (profileLabel !== agdaController.selectedProfileLabel) {
+    commandInputState.abandon('the environment changed. Run the command again.')
+  }
   try {
     await agdaController.switchProfile(profileLabel)
   } catch (err) {
@@ -291,7 +298,7 @@ const hiddenView = new EditorView({
 })
 agdaController.connectEditorView(hiddenView)
 agdaController.docStorage.markSaved(hiddenView.state.doc.toString())
-agdaController.onJumpToError = position => focusGlobalPosition(position)
+agdaController.onJumpToError = cmPosition => focusGlobalPosition(cmPosition)
 
 const reloadAfterAgdaEdit = () => {
   void (async () => {
@@ -546,6 +553,22 @@ function focusGlobalPosition(globalPos) {
   cellView.focus()
 }
 
+/**
+ * A diagnostic's place as the reader sees it: Agda reports lines of the
+ * hidden assembled document, which no cell shows, so name the cell and the
+ * line and column inside it; a click puts that cell's cursor there.
+ * @param {import('$lib/agda/diagnostics').AgdaDiagnostic} diagnostic
+ */
+function locateNotebookDiagnostic(diagnostic) {
+  const cmPosition = agdaUtf8PositionToCm(hiddenView.state, diagnosticToAgdaUtf8Position(hiddenView.state, diagnostic))
+  const location = cellLocationAtPos(cells, cmPosition)
+  if (!location) return null
+  return {
+    label: `Cell ${location.cellNumber}, line ${location.line}, column ${location.column}`,
+    focus: () => focusGlobalPosition(cmPosition),
+  }
+}
+
 /** @param {1 | -1} direction */
 function focusAdjacentGoal(direction) {
   const goals = getAgdaGoals(hiddenView.state)
@@ -765,7 +788,7 @@ function handleAgdaChordKeydown(event, view) {
   if (result.id === '__unicode-lookup') {
     lookupUnicodeAtCursor()
   } else if (result.id === '__abort') {
-    sendAbort()
+    void abortAgdaCommand(agdaController, text => { textboxContent += text })
   } else {
     const shortcut = findAgdaShortcutById(result.id, shortcutOverrideState.registry)
     if (shortcut) runAgdaShortcutDefinition(shortcut, prefixCount)
@@ -1111,13 +1134,6 @@ function toggleIrrelevantArgsFromSettings() {
   runAgdaShortcutById('toggle-irrelevant-args')
 }
 
-function sendAbort() {
-  return /** @type {any} */(agdaController.lspClient).request('agda', {
-    tag: 'CmdReq',
-    contents: `IOTCM ${JSON.stringify(agdaController.currentFilePath)} NonInteractive Direct ${abortCommand()}`,
-  })
-}
-
 /**
  * Load implementation for C-c C-l, truncated to the active cell.
  * @param {number} blockIndex
@@ -1393,6 +1409,7 @@ $effect(() => {
     {textboxContent}
     {agdaDiagnostics}
     bind:selectedMessageTab
+    locateDiagnostic={locateNotebookDiagnostic}
     mobile={isMobile ? mobilePanel : null} />
   {/snippet}
 </SplitPane>

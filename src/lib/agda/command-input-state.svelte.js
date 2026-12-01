@@ -126,6 +126,17 @@ export class CommandInputState {
     })()
   }
 
+  /**
+   * Closes an open prompt whose command can no longer run as opened (its
+   * goal belongs to an Agda that is going away), saying why in the log.
+   * @param {string} reason
+   */
+  abandon = reason => {
+    const label = this.prompt?.label
+    this.clear()
+    if (label) this.#appendLog(`${label} cancelled: ${reason}\n`)
+  }
+
   /** Drops any open prompt, e.g. on Load or when the source is replaced. */
   clear = () => {
     this.prompt = null

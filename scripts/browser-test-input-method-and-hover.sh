@@ -13,7 +13,9 @@ source "$SCRIPT_DIR/browser-common.sh"
 #   swallowed ("(\bN)" gave "(ℕ"), and clicking Run with the input method
 #   open deleted the symbol shown;
 # - hover after non-BMP characters on the line showed a token further
-#   right (the ALS fork reads LSP columns as code points).
+#   right (the ALS fork reads LSP columns as code points);
+# - after a complete unique sequence (\bN) the input method stayed open, so
+#   the next Enter or Backspace acted on it instead of the text.
 
 failed=0
 
@@ -32,10 +34,10 @@ run_seq() {
     view.focus()
     const target = document.querySelector('.cm-content')
     const codeOf = k => k === '\\\\' ? 'Backslash' : /[0-9]/.test(k) ? 'Digit' + k : k === ' ' ? 'Space' : k === 'Tab' ? 'Tab' : 'Key' + k.toUpperCase()
-    for (const key of [...$keys_json, 'Tab']) {
-      const k = key
-      target.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: codeOf(k), bubbles: true, cancelable: true }))
-    }
+    const press = k => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: codeOf(k), bubbles: true, cancelable: true }))
+    for (const key of $keys_json) press(key)
+    // A unique complete sequence already closed the input method.
+    if (document.querySelector('.agda-im-tooltip')) press('Tab')
     return view.state.doc.toString()
   })()"
 }
@@ -130,6 +132,44 @@ if [[ "$sub" != '"idN →"' ]]; then
 fi
 echo OK
 ); then echo "PASS: clicking Run keeps the pending symbol"; else echo "FAIL: clicking Run keeps the pending symbol" >&2; failed=1; fi
+
+# --- a complete unique sequence closes the input method ---
+if ( set +e
+# \bN has one translation and no longer sequence, so the input method closes
+# when N is typed (agda-mode-vscode IM.res shouldDestroy; Emacs quail). It
+# stayed open: the next Enter only confirmed (no newline) and Backspace
+# turned ℕ into ♭.
+open_app >/dev/null
+clear_editor() {
+  ab eval "(() => { const v = document.querySelector('.cm-content').cmTile.view
+    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: '' }, selection: { anchor: 0 } }); v.focus(); return true })()" >/dev/null
+}
+doc() { ab eval "JSON.stringify(document.querySelector('.cm-content').cmTile.view.state.doc.toString())"; }
+clear_editor
+for k in '\' b N Enter; do ab press "$k" >/dev/null; done
+d1="$(doc)"
+clear_editor
+for k in '\' b N Backspace; do ab press "$k" >/dev/null; done
+d2="$(doc)"
+echo "editor: \\bN Enter -> $d1, \\bN Backspace -> $d2"
+[[ "$d1" == *'ℕ\\n'* ]] || { echo "FAIL: Enter after \\bN did not insert a newline: $d1"; exit 1; }
+[[ "$d2" == '"\"\""' ]] || { echo "FAIL: Backspace after \\bN did not delete ℕ: $d2"; exit 1; }
+
+# Same in the command-input prompt.
+start_als
+set_editor_fixture "test-fixtures/agda/normalization.agda" >/dev/null
+load_agda >/dev/null
+ab eval "(() => { const v = document.querySelector('.cm-content').cmTile.view; v.dispatch({ selection: { anchor: 0 } }); v.focus(); return true })()" >/dev/null
+press_agda_chord "n" "KeyN" >/dev/null
+ab wait .command-input-panel >/dev/null
+ab click '#command-input' >/dev/null
+for k in x '\' b N Backspace; do ab press "$k" >/dev/null; done
+val="$(ab eval "document.querySelector('#command-input').value")"
+tip="$(ab eval "document.querySelector('.agda-im-dom-tooltip, .agda-im-tooltip') ? 'open' : 'closed'")"
+echo "prompt: x\\bN Backspace -> $val, tooltip $tip"
+[[ "$val" == '"x"' ]] || { echo "FAIL: Backspace after \\bN in the prompt gave $val"; exit 1; }
+echo OK
+); then echo "PASS: a complete unique sequence closes the input method"; else echo "FAIL: a complete unique sequence closes the input method" >&2; failed=1; fi
 
 # --- hover after non-BMP characters on / ---
 if ( set +e

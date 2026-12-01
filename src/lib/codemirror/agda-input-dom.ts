@@ -199,6 +199,12 @@ export function attachAgdaIM(el: HTMLInputElement): () => void {
       return false
     }
     replaceInInput(im.from, im.surface.length, next.surface)
+    // One translation and no longer sequence (\bN): done, like the editor.
+    if (!next.further && next.candidates.length === 1) {
+      im = { active: false }
+      hideTooltip()
+      return true
+    }
     im = { active: true, from: im.from, ...next }
     showTooltip(im)
     return true

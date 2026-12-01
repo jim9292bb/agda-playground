@@ -229,10 +229,14 @@ function handleChar(view: EditorView, char: string): boolean {
     return false
   }
 
+  // A complete sequence with one translation and no longer sequence (\bN)
+  // is done: insert it and close, so the next Enter or Backspace edits the
+  // text (agda-mode-vscode IM.res shouldDestroy; Emacs quail).
+  const done = !upd.further && upd.candidates.length === 1
   view.dispatch({
     changes: { from: im.from, to: im.from + im.surface.length, insert: upd.surface },
     selection: { anchor: im.from + upd.surface.length },
-    effects: imUpdate.of(upd),
+    effects: done ? imDeactivate.of() : imUpdate.of(upd),
   })
   return true
 }

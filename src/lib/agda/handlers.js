@@ -4,7 +4,7 @@ import { buildHighlightEffects, highlightState } from './highlight'
 import { buildGoalTransaction, buildLegacyGoalTransaction } from './goals'
 import { getAgdaGoalById, goalToLegacyRange } from './goal-state'
 import { removeGoalBoundary, replaceGoal, replaceGoalClause } from './editor-mutations'
-import { focusAgdaUtf8Position, toAgdaDiagnostic } from './diagnostics'
+import { agdaUtf8PositionToCm, focusAgdaUtf8Position, toAgdaDiagnostic } from './diagnostics'
 import { formatConstraints } from './constraints'
 
 /** @import { EditorView } from '@codemirror/view' */
@@ -25,15 +25,16 @@ import { formatConstraints } from './constraints'
  * @prop {{id: number, from: number, to: number, text: string} | undefined} [pendingGiveGoal]
  * @prop {{id: number, expression: string}[] | undefined} [pendingSolutions]
  * @prop {boolean} runDiscarded
+ * @prop {boolean} [doneAborting] set when Agda reports DoneAborting
  * @prop {boolean} [replaceGoals] set for a Load: its InteractionPoints are
  *   every goal, and replace the tracked ones (agda-mode-vscode
  *   Goals.resetGoalIndicesOnLoad) instead of being merged in
  * @prop {(label: string, content: string) => void} appendQueryResult
  * @prop {string} currentFilePath
- * @prop {((position: number) => void) | undefined} [onJumpToError] overrides
- *   the default focusAgdaUtf8Position(editorView, position) -- for routes
- *   (e.g. /literate) where editorView doesn't correspond 1:1 to what's
- *   actually visible on screen, and jumping needs extra resolution first
+ * @prop {((cmPosition: number) => void) | undefined} [onJumpToError] overrides
+ *   focusing editorView at the error -- for routes (e.g. /literate) where
+ *   editorView isn't what's visible on screen. Gets the error's CodeMirror
+ *   offset in editorView's document.
  */
 
 /** @typedef {(
@@ -305,6 +306,9 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
 
   /** @type {Partial<Record<ALSResponseType, (this: ALSMessageRouter, contents: any) => void>>} */
   const handlers = {
+    ResponseDoneAborting() {
+      controller.doneAborting = true
+    },
     ResponseStatus([checked, showImplicitArgs]) {
       controller.checked = checked
       controller.showImplicitArgs = showImplicitArgs
@@ -353,6 +357,9 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
       controller.showImplicitArgs = showImplicitArguments
       controller.showIrrelevantArgs = showIrrelevantArguments
       controller.onDisplayOptionsChange({ showImplicitArgs: showImplicitArguments, showIrrelevantArgs: showIrrelevantArguments })
+    },
+    DoneAborting() {
+      controller.doneAborting = true
     },
     ClearRunningInfo() {
       editorView.dispatch({ effects: clearRunningInfo.of() })
@@ -422,12 +429,16 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
         controller.lastJumpToError = { filepath, position }
         return
       }
+      // Agda's position is posPos, counted from 1 (Emacs goto-char;
+      // agda-mode-vscode State__Response.res subtracts 1).
+      const agdaPosition = Math.max(0, position - 1)
       if (controller.onJumpToError) {
-        controller.onJumpToError(position)
-        controller.lastJumpToError = { filepath, position }
+        const cmPosition = agdaUtf8PositionToCm(editorView.state, agdaPosition)
+        controller.onJumpToError(cmPosition)
+        controller.lastJumpToError = { filepath, position, cmPosition }
         return
       }
-      const cmPosition = focusAgdaUtf8Position(editorView, position)
+      const cmPosition = focusAgdaUtf8Position(editorView, agdaPosition)
       controller.lastJumpToError = { filepath, position, cmPosition }
     },
     ClearHighlighting() {

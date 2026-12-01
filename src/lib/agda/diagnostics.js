@@ -97,18 +97,25 @@ export function diagnosticToAgdaUtf8Position(state, diagnostic) {
 }
 
 /**
+ * The CodeMirror offset of an Agda/ALS UTF-8 (code point) document offset,
+ * mapped through edits made since the text was synced to Agda.
+ *
+ * @param {import('@codemirror/state').EditorState} state
+ * @param {number} position
+ */
+export function agdaUtf8PositionToCm(state, position) {
+  const mappedPosition = mapUtf8Pos(state, clampAgdaUtf8Position(state, position))
+  return Math.max(0, Math.min(mappedPosition ?? state.doc.length, state.doc.length))
+}
+
+/**
  * Move the editor selection to an Agda/ALS UTF-8 document offset.
  *
  * @param {import('@codemirror/view').EditorView} editorView
  * @param {number} position
  */
 export function focusAgdaUtf8Position(editorView, position) {
-  const utf8Position = clampAgdaUtf8Position(editorView.state, position)
-  const mappedPosition = mapUtf8Pos(editorView.state, utf8Position)
-  const cmPosition = Math.max(0, Math.min(
-    mappedPosition ?? editorView.state.doc.length,
-    editorView.state.doc.length,
-  ))
+  const cmPosition = agdaUtf8PositionToCm(editorView.state, position)
   editorView.dispatch({
     selection: { anchor: cmPosition },
     scrollIntoView: true,

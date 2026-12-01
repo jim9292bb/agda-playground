@@ -30,6 +30,7 @@ import { loadSplitRatio, saveSplitRatio } from '$lib/split-ratio'
  * agdaDiagnostics: import('$lib/agda/diagnostics').AgdaDiagnostic[],
  * selectedMessageTab: 'log' | 'queries' | 'errors',
  * mobile?: import('$lib/mobile-panel-state.svelte').MobilePanelState | null,
+ * locateDiagnostic?: import('svelte').ComponentProps<typeof MessagesPanel>['locateDiagnostic'],
  * }} */
 let {
   agdaController,
@@ -50,6 +51,7 @@ let {
   agdaDiagnostics,
   selectedMessageTab = $bindable(),
   mobile = null,
+  locateDiagnostic = undefined,
 } = $props()
 
 const statusMeta = $derived(alsStatusMeta(agdaController))
@@ -109,7 +111,7 @@ $effect(() => saveSplitRatio(splitStorageKey, goalsShare))
 {/snippet}
 
 {#snippet messages()}
-  <MessagesPanel {agdaController} {textboxContent} {agdaDiagnostics} bind:selectedMessageTab showHeading={!mobile} />
+  <MessagesPanel {agdaController} {textboxContent} {agdaDiagnostics} bind:selectedMessageTab showHeading={!mobile} {locateDiagnostic} />
 {/snippet}
 
 <!-- On phones (`mobile` set) the panel sits under the editor: a bar with

@@ -58,6 +58,29 @@ function errorMessage(err) {
 }
 
 /**
+ * Abort (C-c C-x C-a), with the log lines that say what it did.
+ * @param {AgdaController} agdaController
+ * @param {(text: string) => void} appendLog
+ */
+export async function abortAgdaCommand(agdaController, appendLog) {
+  if (agdaController.alsWorkerStatus !== 'active') {
+    appendLog('Abort: Agda is not active.\n')
+    return
+  }
+  appendLog('Abort...\n')
+  let result
+  try {
+    result = await agdaController.abortRunningCommand()
+  } catch (err) {
+    appendLog(`Abort failed: ${errorMessage(err)}\n`)
+    return
+  }
+  if (result === 'idle') appendLog('Abort: no command is running.\n')
+  else if (result === 'aborted') appendLog('Aborted.\n')
+  else appendLog('Abort: the command ran to the end before Agda could stop it. Agda in the browser cannot interrupt a computation; use Restart to stop a long one.\n')
+}
+
+/**
  * The one place that turns "build an interaction, send it to Agda" into the
  * log lines and hook calls every command path shares: the direct shortcut
  * paths below and both pages' input-prompt submit.

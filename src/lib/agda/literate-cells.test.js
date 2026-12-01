@@ -8,6 +8,7 @@ import {
   computeCellContentOffsets,
   computeCellWrapperOffsets,
   cellOffsetAtPos,
+  cellLocationAtPos,
   cellsFromParsedBlocks,
   normalizeLineEndings,
   neutralizeFenceLines,
@@ -162,6 +163,23 @@ describe('cellOffsetAtPos', () => {
   it('resolves EOF to the last cell', () => {
     const doc = assembleDocument(cells)
     expect(cellOffsetAtPos(offsets, doc.length).cellId).toBe(code.id)
+  })
+})
+
+describe('cellLocationAtPos', () => {
+  it('gives the cell number and the line and code-point column inside it', () => {
+    const md = createMarkdownCell('intro\n')
+    const code = createCodeCell('module M where\n{- 𝔸𝔸 -} bad = x')
+    const cells = [md, code]
+    const from = computeCellContentOffsets(cells)[1].from
+    const pos = from + code.text.indexOf('x')
+    expect(cellLocationAtPos(cells, pos)).toEqual({
+      cellId: code.id, cellNumber: 2, localPos: code.text.indexOf('x'), line: 2, column: 16,
+    })
+  })
+
+  it('returns null without cells', () => {
+    expect(cellLocationAtPos([], 0)).toBeNull()
   })
 })
 

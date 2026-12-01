@@ -9,6 +9,7 @@ import DiagnosticsPanel from './DiagnosticsPanel.svelte'
  * agdaDiagnostics: import('$lib/agda/diagnostics').AgdaDiagnostic[],
  * selectedMessageTab: 'log' | 'queries' | 'errors',
  * showHeading?: boolean,
+ * locateDiagnostic?: import('svelte').ComponentProps<typeof DiagnosticsPanel>['locateDiagnostic'],
  * }} */
 let {
   agdaController,
@@ -16,7 +17,19 @@ let {
   agdaDiagnostics,
   selectedMessageTab = $bindable(),
   showHeading = true,
+  locateDiagnostic = undefined,
 } = $props()
+
+/**
+ * The copied text's location prefix: the route's own label for the open
+ * file (a notebook names the cell), else Agda's file:line:column.
+ * @param {import('$lib/agda/diagnostics').AgdaDiagnostic} d
+ */
+function diagnosticPrefix(d) {
+  if (d.line == null) return ''
+  const own = d.filepath === agdaController.currentFilePath ? locateDiagnostic?.(d)?.label : undefined
+  return `${own ?? `${d.filepath}:${d.line}:${d.column}`}: `
+}
 
 let logEntries = $derived(textboxContent.trimEnd().split(/\n+/).filter(Boolean))
 
@@ -36,7 +49,7 @@ function copyCurrentTab() {
     ? textboxContent.trimEnd()
     : selectedMessageTab === 'queries'
       ? agdaController.queryResults.map(r => `${r.label}\n${r.content}`).join('\n\n')
-      : agdaDiagnostics.map(d => `${d.line == null ? '' : `${d.filepath}:${d.line}:${d.column}: `}${d.severity}: ${d.message}`).join('\n\n')
+      : agdaDiagnostics.map(d => `${diagnosticPrefix(d)}${d.severity}: ${d.message}`).join('\n\n')
   navigator.clipboard?.writeText(text).then(() => {
     copied = true
     clearTimeout(copiedTimer)
@@ -132,7 +145,7 @@ $effect(() => {
     {:else if selectedMessageTab === 'queries'}
       <QueriesPanel {agdaController} />
     {:else}
-      <DiagnosticsPanel diagnostics={agdaDiagnostics} {agdaController} />
+      <DiagnosticsPanel diagnostics={agdaDiagnostics} {agdaController} {locateDiagnostic} />
     {/if}
   </div>
 </section>

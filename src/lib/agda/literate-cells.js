@@ -151,6 +151,31 @@ export function cellOffsetAtPos(offsets, pos) {
 }
 
 /**
+ * Where an offset of the assembled document lies, as the reader sees it:
+ * the cell (1-based, counting every cell) and the 1-based line and column
+ * (in code points, like Agda's) inside that cell's own text.
+ * @param {LiterateCell[]} cells
+ * @param {number} pos absolute offset in the assembled document
+ * @returns {{ cellId: string, cellNumber: number, localPos: number, line: number, column: number } | null}
+ */
+export function cellLocationAtPos(cells, pos) {
+  const offsets = computeCellContentOffsets(cells)
+  const entry = cellOffsetAtPos(offsets, pos)
+  if (!entry) return null
+  const index = offsets.indexOf(entry)
+  const localPos = Math.max(0, Math.min(entry.to - entry.from, pos - entry.from))
+  const before = cells[index].text.slice(0, localPos)
+  const lineStart = before.lastIndexOf('\n') + 1
+  return {
+    cellId: entry.cellId,
+    cellNumber: index + 1,
+    localPos,
+    line: before.split('\n').length,
+    column: Array.from(before.slice(lineStart)).length + 1,
+  }
+}
+
+/**
  * Rewrites the lines of a cell that Agda's Markdown reader would take as a
  * fence (Literate.hs: in prose, a line ending in ``` or ```agda opens Agda
  * code; in code, a line of just ``` closes it), so a cell can't end its own

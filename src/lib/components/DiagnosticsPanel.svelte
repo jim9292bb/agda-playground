@@ -1,13 +1,19 @@
 <script>
 import { diagnosticToAgdaUtf8Position, focusAgdaUtf8Position } from '$lib/agda/diagnostics'
 
-/** @type {{
- * diagnostics: import('$lib/agda/diagnostics').AgdaDiagnostic[],
- * agdaController: import('$lib/controller.svelte').AgdaController,
- * }} */
-let { diagnostics, agdaController } = $props()
+/**
+ * @typedef {import('$lib/agda/diagnostics').AgdaDiagnostic} AgdaDiagnostic
+ * @typedef {{ label: string, focus: () => void }} DiagnosticLocation
+ */
 
-/** @param {import('$lib/agda/diagnostics').AgdaDiagnostic} diagnostic */
+/** @type {{
+ * diagnostics: AgdaDiagnostic[],
+ * agdaController: import('$lib/controller.svelte').AgdaController,
+ * locateDiagnostic?: (diagnostic: AgdaDiagnostic) => DiagnosticLocation | null,
+ * }} */
+let { diagnostics, agdaController, locateDiagnostic = locateInEditor } = $props()
+
+/** @param {AgdaDiagnostic} diagnostic */
 function formatDiagnosticLocation(diagnostic) {
   if (diagnostic.line == null || diagnostic.column == null) return ''
   const start = `${diagnostic.filepath}:${diagnostic.line}.${diagnostic.column}`
@@ -16,19 +22,34 @@ function formatDiagnosticLocation(diagnostic) {
   return `${start}-${diagnostic.endLine}.${diagnostic.endColumn}`
 }
 
-/** @param {import('$lib/agda/diagnostics').AgdaDiagnostic} diagnostic */
-function canFocusDiagnostic(diagnostic) {
-  return diagnostic.filepath === '/source.agda' &&
-    Number.isFinite(diagnostic.line) &&
-    Number.isFinite(diagnostic.column)
+/**
+ * The default for a route whose editor holds the source file itself (`/`):
+ * Agda's file:line.column, and a click moves that editor's cursor there.
+ * @param {AgdaDiagnostic} diagnostic
+ * @returns {DiagnosticLocation | null}
+ */
+function locateInEditor(diagnostic) {
+  const label = formatDiagnosticLocation(diagnostic)
+  if (!label) return null
+  const canFocus = diagnostic.filepath === agdaController.currentFilePath
+  return {
+    label,
+    focus: () => {
+      const editorView = agdaController.editorView
+      if (!canFocus || !editorView) return
+      focusAgdaUtf8Position(editorView, diagnosticToAgdaUtf8Position(editorView.state, diagnostic))
+    },
+  }
 }
 
-/** @param {import('$lib/agda/diagnostics').AgdaDiagnostic} diagnostic */
-function focusDiagnostic(diagnostic) {
-  const editorView = agdaController.editorView
-  if (!editorView || !canFocusDiagnostic(diagnostic)) return
-  const position = diagnosticToAgdaUtf8Position(editorView.state, diagnostic)
-  focusAgdaUtf8Position(editorView, position)
+/**
+ * Clickable only for the open file's diagnostics with a location.
+ * @param {AgdaDiagnostic} diagnostic
+ */
+function clickableLocation(diagnostic) {
+  if (diagnostic.filepath !== agdaController.currentFilePath) return null
+  if (!Number.isFinite(diagnostic.line) || !Number.isFinite(diagnostic.column)) return null
+  return locateDiagnostic(diagnostic)
 }
 </script>
 
@@ -37,6 +58,8 @@ function focusDiagnostic(diagnostic) {
   {#if diagnostics.length}
     <div class="diagnostics-list">
         {#each diagnostics as diagnostic, index (`${index}:${diagnostic.filepath}:${diagnostic.line}:${diagnostic.column}:${diagnostic.message}`)}
+          {@const location = clickableLocation(diagnostic)}
+          {@const locationLabel = location?.label ?? formatDiagnosticLocation(diagnostic)}
           {#snippet cardBody()}
             <div class="diagnostic-meta">
               <strong>{diagnostic.severity}</strong>
@@ -44,22 +67,22 @@ function focusDiagnostic(diagnostic) {
                 <code>{diagnostic.code}</code>
               {/if}
             </div>
-            {#if formatDiagnosticLocation(diagnostic)}
-              <div class="diagnostic-location">{formatDiagnosticLocation(diagnostic)}</div>
+            {#if locationLabel}
+              <div class="diagnostic-location">{locationLabel}</div>
             {/if}
             <pre>{diagnostic.message}</pre>
           {/snippet}
           <!-- The card's own text (severity, code, location, message) is its
                accessible name: an aria-label would replace it and hide the
                message from screen readers. -->
-          {#if canFocusDiagnostic(diagnostic)}
+          {#if location}
             <button
               class="diagnostic-card clickable"
               class:error={diagnostic.severity === 'error'}
               class:warning={diagnostic.severity === 'warning'}
               type="button"
-              title={`Jump to ${formatDiagnosticLocation(diagnostic)}`}
-              onclick={() => focusDiagnostic(diagnostic)}
+              title={`Jump to ${location.label}`}
+              onclick={location.focus}
             >
               {@render cardBody()}
             </button>

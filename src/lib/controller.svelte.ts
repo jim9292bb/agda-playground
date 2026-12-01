@@ -11,7 +11,7 @@ import {
 import { ALSMessageRouter, makeLSPTransport, type AgdaIOTCMStatus } from './agda/transport'
 import { commit } from './codemirror/offsets'
 import { getAgdaDocumentVersion, getAgdaGoalById, goalToLegacyRange } from './agda/goal-state'
-import { giveCommand } from './agda/commands'
+import { abortCommand, giveCommand } from './agda/commands'
 import { setGoalContent } from './agda/editor-mutations'
 import { emitRunningInfo } from './agda/effects'
 import { goalContentToAgdaRange } from './agda/ranges'
@@ -163,7 +163,7 @@ export class AgdaController {
    *  `/literate` sets this since editorView is a hidden, never-mounted
    *  view there and jumping needs to resolve which visible cell to focus
    *  first. */
-  onJumpToError: ((position: number) => void) | undefined = undefined
+  onJumpToError: ((cmPosition: number) => void) | undefined = undefined
   iotcmStatus = $state<AgdaIOTCMStatus>('init')
   /** Agda's own implicit/irrelevant-argument display options, exactly as
    *  last reported by a Status response (Agda answers every Toggle with
@@ -665,6 +665,8 @@ export class AgdaController {
   private commandGeneration = 0
   /** Fails the running command at once (its request may never answer). */
   private cancelRunningCommand: (() => void) | undefined
+  /** The command now holding the Agda session, for an abort to wait on. */
+  private runningCommand: Promise<unknown> | undefined
 
   private abandonCommands() {
     this.commandGeneration++
@@ -688,6 +690,26 @@ export class AgdaController {
   }
 
   /**
+   * Abort (C-c C-x C-a): sends Agda's Cmd_abort and waits for the running
+   * command to end. 'aborted' when Agda reported DoneAborting, 'finished'
+   * when the command ran to the end anyway: the WASM runtime doesn't
+   * preempt a pure computation, so Agda reads the abort only once the
+   * command yields. 'idle' when no command is running.
+   */
+  async abortRunningCommand(): Promise<'idle' | 'aborted' | 'finished'> {
+    const running = this.runningCommand
+    const router = this.alsRouter
+    if (!running || !router || !this.lspClient) return 'idle'
+    router.doneAborting = false
+    await this.lspClient.request('agda', {
+      tag: 'CmdReq',
+      contents: `IOTCM ${JSON.stringify(this.currentFilePath)} NonInteractive Direct ${abortCommand()}`,
+    })
+    await running.catch(() => {})
+    return router.doneAborting ? 'aborted' : 'finished'
+  }
+
+  /**
    * Sends one IOTCM request and waits for its ResponseEnd. Requests run one
    * at a time in the order they were made (agda-mode-vscode queues them
    * too, Connection__Scheduler): Agda's responses carry no request id, so
@@ -702,7 +724,13 @@ export class AgdaController {
     const generation = this.commandGeneration
     const epoch = this.documentEpoch
     this.commandsInFlight++
-    const run = this.commandChain.then(() => this.executeAgdaCommand(params, options, generation, epoch))
+    const run = this.commandChain.then(() => {
+      const running = this.executeAgdaCommand(params, options, generation, epoch)
+      this.runningCommand = running
+      return running.finally(() => {
+        if (this.runningCommand === running) this.runningCommand = undefined
+      })
+    })
     const settled = run.finally(() => { this.commandsInFlight-- })
     this.commandChain = settled.catch(() => {})
     return settled
