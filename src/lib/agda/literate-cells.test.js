@@ -166,6 +166,18 @@ describe('cellOffsetAtPos', () => {
   })
 })
 
+describe('cell offsets with adjacent markdown cells', () => {
+  it('content and wrapper offsets match assembleDocument', () => {
+    const cells = [createMarkdownCell('A'), createMarkdownCell('B'), createCodeCell('c'), createMarkdownCell('D')]
+    const text = assembleDocument(cells)
+    const content = computeCellContentOffsets(cells)
+    content.forEach((o, i) => expect(text.slice(o.from, o.to)).toBe(cells[i].text))
+    const wrappers = computeCellWrapperOffsets(cells)
+    expect(wrappers.map(w => text.slice(w.from, w.to)).join('')).toBe(text)
+    expect(text.slice(wrappers[1].from, wrappers[1].to)).toBe('<!-- cell -->\n\nB\n\n')
+  })
+})
+
 describe('cellLocationAtPos', () => {
   it('gives the cell number and the line and code-point column inside it', () => {
     const md = createMarkdownCell('intro\n')
@@ -215,6 +227,30 @@ describe('cellsFromParsedBlocks', () => {
       expect(cells.map(c => [c.type, c.text])).toEqual(before.map(c => [c.type, c.text]))
       text = assembleDocument(cells)
     }
+  })
+
+  it('keeps adjacent markdown cells apart through a cell-break line', () => {
+    const before = [
+      createMarkdownCell('First.'),
+      createMarkdownCell('Second.\n\nStill second.'),
+      createMarkdownCell(''),
+      createCodeCell('a : Set₁\na = Set'),
+      createMarkdownCell('Tail.'),
+      createMarkdownCell('~~~\n<!-- cell -->\n~~~'),
+    ]
+    let text = assembleDocument(before)
+    expect(text).toContain('First.\n\n<!-- cell -->\n\nSecond.')
+    for (let round = 0; round < 3; round++) {
+      const cells = cellsFromParsedBlocks(text, parseLiterateBlocks(text))
+      expect(cells.map(c => [c.type, c.text])).toEqual(before.map(c => [c.type, c.text]))
+      text = assembleDocument(cells)
+    }
+  })
+
+  it('reads a file without cell breaks as before: adjacent prose is one cell', () => {
+    const text = 'One.\n\nTwo.\n\n```agda\na = b\n```\n'
+    const cells = cellsFromParsedBlocks(text, parseLiterateBlocks(text))
+    expect(cells.map(c => c.text)).toEqual(['One.\n\nTwo.', 'a = b'])
   })
 
   it('keeps all content for an unterminated trailing code fence', () => {

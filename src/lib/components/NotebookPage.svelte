@@ -40,6 +40,8 @@ import {
   assembleDocument,
   computeCellContentOffsets,
   computeCellWrapperOffsets,
+  cellPrefix,
+  serializedCell,
   cellOffsetAtPos,
   cellLocationAtPos,
   cellsFromParsedBlocks,
@@ -459,12 +461,20 @@ function insertCellAfterActive(/** @type {import('$lib/agda/literate-cells').Lit
   // of the document, splitting the closing fence's own newline).
   const wrapperOffsets = computeCellWrapperOffsets(cells)
   const globalInsertAt = wrapperOffsets[insertAt]?.from ?? hiddenView.state.doc.length
+  // The next cell's own prefix can change too: a markdown cell after
+  // another one starts with a cell-break line (assembleDocument).
+  const oldNextPrefix = insertAt < cells.length ? cellPrefix(cells, insertAt) : ''
   // `cells` first, then hiddenView: the dispatch re-projects goals and
   // highlighting from `cells` synchronously (CLAUDE.md, dispatch-ordering
   // invariant), and the old array shifted every later cell's decorations.
   cells.splice(insertAt, 0, newCell)
+  const newNextPrefix = insertAt + 1 < cells.length ? cellPrefix(cells, insertAt + 1) : ''
   hiddenView.dispatch({
-    changes: { from: globalInsertAt, to: globalInsertAt, insert: assembleDocument([newCell]) },
+    changes: {
+      from: globalInsertAt,
+      to: globalInsertAt + oldNextPrefix.length,
+      insert: serializedCell(cells, insertAt) + newNextPrefix,
+    },
     annotations: fromCellSync.of(true),
   })
   activeCellId = newCell.id
@@ -499,12 +509,15 @@ function deleteCell(cellId) {
 
   const wrapperOffsets = computeCellWrapperOffsets(cells)
   const entry = wrapperOffsets[idx]
+  // The next cell's prefix can change too (see insertCellAfterActive).
+  const oldNextPrefix = idx + 1 < cells.length ? cellPrefix(cells, idx + 1) : ''
   // `cells` first, then hiddenView (see insertCellAfterActive).
   const [removed] = cells.splice(idx, 1)
   cellViews.delete(removed.id)
+  const newNextPrefix = idx < cells.length ? cellPrefix(cells, idx) : ''
   if (entry) {
     hiddenView.dispatch({
-      changes: { from: entry.from, to: entry.to, insert: '' },
+      changes: { from: entry.from, to: entry.to + oldNextPrefix.length, insert: newNextPrefix },
       annotations: fromCellSync.of(true),
     })
   }

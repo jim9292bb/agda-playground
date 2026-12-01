@@ -61,6 +61,27 @@ export function createCodeCell(text = '') {
 const CODE_FENCE_OPEN = '```agda\n'
 const CODE_FENCE_CLOSE = '\n```\n\n'
 const MARKDOWN_SUFFIX = '\n\n'
+/** The line between two adjacent markdown cells, which would otherwise
+ *  read back as one: an HTML comment, hidden by Markdown renderers and
+ *  ignored by Agda. */
+export const MARKDOWN_CELL_BREAK_LINE = '<!-- cell -->'
+const MARKDOWN_CELL_BREAK = `${MARKDOWN_CELL_BREAK_LINE}\n\n`
+
+/**
+ * What comes before cell `index`'s own text in the assembled document.
+ * @param {LiterateCell[]} cells
+ * @param {number} index
+ */
+export function cellPrefix(cells, index) {
+  const cell = cells[index]
+  if (cell.type === 'code') return CODE_FENCE_OPEN
+  return cells[index - 1]?.type === 'markdown' ? MARKDOWN_CELL_BREAK : ''
+}
+
+/** @param {LiterateCell} cell */
+function cellSuffix(cell) {
+  return cell.type === 'code' ? CODE_FENCE_CLOSE : MARKDOWN_SUFFIX
+}
 
 /**
  * Joins the cell array into one logical `.lagda.md` document -- what gets
@@ -70,9 +91,16 @@ const MARKDOWN_SUFFIX = '\n\n'
  * @returns {string}
  */
 export function assembleDocument(cells) {
-  return cells
-    .map(cell => (cell.type === 'code' ? CODE_FENCE_OPEN + cell.text + CODE_FENCE_CLOSE : cell.text + MARKDOWN_SUFFIX))
-    .join('')
+  return cells.map((_, i) => serializedCell(cells, i)).join('')
+}
+
+/**
+ * Cell `index` as it appears in `assembleDocument(cells)`, wrapper included.
+ * @param {LiterateCell[]} cells
+ * @param {number} index
+ */
+export function serializedCell(cells, index) {
+  return cellPrefix(cells, index) + cells[index].text + cellSuffix(cells[index])
 }
 
 /**
@@ -88,33 +116,23 @@ export function computeCellContentOffsets(cells) {
   /** @type {CellContentOffset[]} */
   const offsets = []
   let pos = 0
-  for (const cell of cells) {
-    if (cell.type === 'code') {
-      const from = pos + CODE_FENCE_OPEN.length
-      const to = from + cell.text.length
-      offsets.push({ cellId: cell.id, type: cell.type, from, to })
-      pos = to + CODE_FENCE_CLOSE.length
-    } else {
-      const from = pos
-      const to = from + cell.text.length
-      offsets.push({ cellId: cell.id, type: cell.type, from, to })
-      pos = to + MARKDOWN_SUFFIX.length
-    }
-  }
+  cells.forEach((cell, i) => {
+    const from = pos + cellPrefix(cells, i).length
+    const to = from + cell.text.length
+    offsets.push({ cellId: cell.id, type: cell.type, from, to })
+    pos = to + cellSuffix(cell).length
+  })
   return offsets
 }
 
 /**
  * Like computeCellContentOffsets, but each entry's `[from, to)` spans the
- * cell's *entire* serialized form -- fence wrapper (code) or trailing
- * separator (markdown) included, i.e. exactly what
- * `assembleDocument([cell])` alone occupies at that position. Used for
- * structural insert/delete of a whole cell, where `parseLiterateBlocks`
- * can't be relied on to line up 1:1 with the cells array: its own
- * trailing-blank-markdown-block handling (see its own doc comment) can
- * introduce one extra block that doesn't correspond to any real cell,
- * silently shifting every later block's index -- confirmed empirically to
- * corrupt an insert positioned after the last cell.
+ * cell's *entire* serialized form -- fence wrapper (code), or trailing
+ * blank line and any cell break before it (markdown). Used where
+ * `parseLiterateBlocks` can't be relied on to line up 1:1 with the cells
+ * array: its own trailing-blank-markdown-block handling (see its own doc
+ * comment) can introduce one extra block that doesn't correspond to any
+ * real cell, silently shifting every later block's index.
  * @param {LiterateCell[]} cells
  * @returns {CellContentOffset[]}
  */
@@ -122,12 +140,11 @@ export function computeCellWrapperOffsets(cells) {
   /** @type {CellContentOffset[]} */
   const offsets = []
   let pos = 0
-  for (const cell of cells) {
+  cells.forEach((cell, i) => {
     const from = pos
-    const wrapped = cell.type === 'code' ? CODE_FENCE_OPEN + cell.text + CODE_FENCE_CLOSE : cell.text + MARKDOWN_SUFFIX
-    pos = from + wrapped.length
+    pos = from + cellPrefix(cells, i).length + cell.text.length + cellSuffix(cell).length
     offsets.push({ cellId: cell.id, type: cell.type, from, to: pos })
-  }
+  })
   return offsets
 }
 
@@ -248,6 +265,39 @@ export function normalizeLineEndings(text) {
 }
 
 /**
+ * Splits a markdown block at its cell-break lines (assembleDocument puts
+ * one between adjacent markdown cells), dropping each break and the blank
+ * line after it. A break inside a ~~~ or ``` example is text.
+ * @param {string} text
+ * @returns {string[]}
+ */
+function splitAtCellBreaks(text) {
+  /** @type {string[]} */
+  const parts = []
+  let current = ''
+  let inExample = false
+  let afterBreak = false
+  for (const line of text.split(/(?<=\n)/)) {
+    const bare = line.replace(/\n$/, '')
+    if (/^(~~~|```)/.test(bare.trimStart())) inExample = !inExample
+    if (!inExample && bare === MARKDOWN_CELL_BREAK_LINE) {
+      parts.push(current)
+      current = ''
+      afterBreak = true
+      continue
+    }
+    if (afterBreak && line === '\n') {
+      afterBreak = false
+      continue
+    }
+    afterBreak = false
+    current += line
+  }
+  parts.push(current)
+  return parts
+}
+
+/**
  * Import support: turns a parsed `.lagda.md` (via `parseLiterateBlocks`
  * from literate-blocks.js) into a cell array, stripping each code block's
  * own fence wrapper down to plain content (a cell's text never includes
@@ -272,7 +322,9 @@ export function cellsFromParsedBlocks(text, blocks) {
         slice = slice.replace(/^\n/, '')
         if (slice.trim() === '') return
       }
-      cells.push(createMarkdownCell(neutralizeFenceLines(slice.replace(/\n+$/, ''), 'markdown')))
+      for (const part of splitAtCellBreaks(slice)) {
+        cells.push(createMarkdownCell(neutralizeFenceLines(part.replace(/\n+$/, ''), 'markdown')))
+      }
       return
     }
 
