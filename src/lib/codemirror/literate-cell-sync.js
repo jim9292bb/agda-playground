@@ -1,4 +1,4 @@
-import { Annotation, StateEffect, StateField, RangeSetBuilder, RangeSet } from '@codemirror/state'
+import { Annotation, Prec, StateEffect, StateField, RangeSetBuilder, RangeSet } from '@codemirror/state'
 import { EditorView, Decoration } from '@codemirror/view'
 import { getAgdaGoals } from '$lib/agda/goal-state'
 import { makeGoalMark } from '$lib/agda/goals'
@@ -242,7 +242,8 @@ const cellGoalOverlayField = StateField.define({
     if (tr.docChanged) value = value.map(tr.changes)
     return value
   },
-  provide: field => EditorView.decorations.from(field),
+  // Outermost, like goals.js's goalsDecorations: never split by highlighting.
+  provide: field => Prec.lowest(EditorView.outerDecorations.from(field)),
 })
 
 /**

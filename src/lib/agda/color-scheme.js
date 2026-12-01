@@ -8,6 +8,12 @@ export const agdaLightSchemeSpec = {
   '.agda-hole': {
     backgroundColor: '#b4eeb4',
   },
+  // The hole is the outermost mark (goals.js), so Agda's own highlighting
+  // nests inside it. Emacs's goal overlay paints over the text's faces;
+  // keep the hole's fill likewise (colors and underlines still show).
+  '.agda-hole [class*="agda-"]': {
+    backgroundColor: 'transparent',
+  },
   '.agda-hole[data-goal-id]::after': {
     content: 'attr(data-goal-id)',
     marginInlineStart: '0.2em',
@@ -84,6 +90,12 @@ export const agdaDarkSchemeSpec = {
   '.agda-hole': {
     backgroundColor: '#19200e',
     boxShadow: 'inset 0 0 0 1px #b4eeb4',
+  },
+  // The hole is the outermost mark (goals.js), so Agda's own highlighting
+  // nests inside it. Emacs's goal overlay paints over the text's faces;
+  // keep the hole's fill likewise (colors and underlines still show).
+  '.agda-hole [class*="agda-"]': {
+    backgroundColor: 'transparent',
   },
   '.agda-hole[data-goal-id]::after': {
     content: 'attr(data-goal-id)',

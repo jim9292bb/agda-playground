@@ -1,4 +1,4 @@
-import { EditorState, ChangeSet } from '@codemirror/state'
+import { EditorState, ChangeSet, Prec } from '@codemirror/state'
 import { Decoration, EditorView } from '@codemirror/view'
 import { mapUtf8Range } from '$lib/codemirror/offsets'
 import { addGoals, addGoalsAfterChanges, setGoalInfo, setGoals, setGoalsAfterChanges } from './effects'
@@ -201,8 +201,15 @@ export function expandGoals(state, goals) {
   return ChangeSet.of(ret, state.doc.length)
 }
 
-const goalsDecorations = EditorView.decorations.compute([agdaGoalState], state =>
-  Decoration.set(buildDecorationsFromGoalState(state), true))
+/**
+ * Goals are the outermost marks: a mark is split at the edges of every
+ * lower-precedence mark inside it, and each piece of a hole draws the goal
+ * number (`.agda-hole[data-goal-id]::after`). Agda's highlighting inside a
+ * hole (an unsolved meta after a failed Give, the tokens of its contents)
+ * made "{! λ n 0→0 suc x + y 0≡0 n !}0".
+ */
+const goalsDecorations = Prec.lowest(EditorView.outerDecorations.compute([agdaGoalState], state =>
+  Decoration.set(buildDecorationsFromGoalState(state), true)))
 
 /**
  * @param {EditorState} state
