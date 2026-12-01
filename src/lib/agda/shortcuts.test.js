@@ -155,6 +155,26 @@ describe('advanceAgdaChord', () => {
     expect(result.status).toBe('complete')
     expect(result.id).toBe('abort')
   })
+
+  it('only follows chords that start with the keys pressed so far', () => {
+    // C-x starts only the Unicode lookup chord (C-x =); C-x C-s must not
+    // complete C-c C-s.
+    const withLookup = [
+      ...table,
+      { id: 'solve', steps: [{ key: 'c', ctrl: true }, { key: 's', ctrl: true }] },
+      { id: 'lookup', steps: [{ key: 'x', ctrl: true }, { key: '=' }] },
+    ]
+    const afterX = advanceAgdaChord([], ctrlKeydown('x'), withLookup)
+    expect(afterX.status).toBe('partial')
+    expect(advanceAgdaChord(afterX.progress, ctrlKeydown('s'), withLookup)).toEqual({ status: 'no-match' })
+  })
+
+  it('completes an override C-x C-x instead of waiting for C-c C-x ...', () => {
+    const withOverride = [...table, { id: 'load-x', steps: [{ key: 'x', ctrl: true }, { key: 'x', ctrl: true }] }]
+    const afterX = advanceAgdaChord([], ctrlKeydown('x'), withOverride)
+    expect(advanceAgdaChord(afterX.progress, ctrlKeydown('x'), withOverride))
+      .toMatchObject({ status: 'complete', id: 'load-x' })
+  })
 })
 
 describe('C-u prefix helpers', () => {

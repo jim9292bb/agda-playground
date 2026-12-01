@@ -419,8 +419,13 @@ function matchesStep(event, step) {
  */
 export function advanceAgdaChord(progress, event, table) {
   const stepIndex = progress.length
+  // Only chords that start with the keys pressed so far: matching the new
+  // key alone let C-x C-s complete C-c C-s (Solve constraints). As in
+  // agda-mode-vscode and Emacs, only the exact sequence fires.
   const candidates = table.filter(entry =>
-    entry.steps.length > stepIndex && matchesStep(event, entry.steps[stepIndex]))
+    entry.steps.length > stepIndex &&
+    progress.every((step, i) => stepKey(step) === stepKey(entry.steps[i])) &&
+    matchesStep(event, entry.steps[stepIndex]))
   if (candidates.length === 0) return { status: 'no-match' }
 
   const nextProgress = [...progress, candidates[0].steps[stepIndex]]
