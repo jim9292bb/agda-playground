@@ -31,6 +31,7 @@ import {
   runAgdaShortcutWithInputPrompt as runAgdaShortcutWithInputPromptShared,
 } from '$lib/agda/run-shortcut'
 import { parseLiterateBlocks } from '$lib/agda/literate-blocks'
+import { agdaFileKind, moduleRenamedMessage, renameTopLevelModule } from '$lib/agda/open-file'
 import {
   createMarkdownCell,
   createCodeCell,
@@ -40,6 +41,7 @@ import {
   cellOffsetAtPos,
   cellsFromParsedBlocks,
   normalizeLineEndings,
+  fenceLineFixes,
 } from '$lib/agda/literate-cells'
 import {
   fromCellSync,
@@ -827,6 +829,13 @@ function syncCellSelectionToHidden(cellId, sel) {
  */
 function cellSyncExtensions(cellId, cellType) {
   return [
+    // A cell can't hold a line Agda would read as a fence (see
+    // neutralizeFenceLines): typed or pasted, it is rewritten at once.
+    EditorState.transactionFilter.of(tr => {
+      if (!tr.docChanged || tr.annotation(fromCellSync)) return tr
+      const changes = fenceLineFixes(tr.newDoc.toString(), cellType)
+      return changes.length ? [tr, { changes, sequential: true }] : tr
+    }),
     EditorView.domEventHandlers({
       // Focus alone (Tab, "+ Code", deleting the active cell) starts no
       // selection transaction, so copy this cell's caret into hiddenView
@@ -1064,13 +1073,24 @@ function openAgdaFile(event) {
   const input = /** @type {HTMLInputElement} */ (event.currentTarget)
   const file = input.files?.[0]
   if (!file) return
+  const kind = agdaFileKind(file.name)
+  if (kind === 'other') {
+    textboxContent += `${file.name}: the notebook opens .lagda.md and .agda files (LaTeX .lagda is not supported).\n`
+    input.value = ''
+    return
+  }
   const reader = new FileReader()
   reader.onload = () => {
-    const text = /** @type {string} */ (reader.result)
+    const raw = normalizeLineEndings(/** @type {string} */ (reader.result))
+    // A plain .agda file is all code: one code cell (parsing it as
+    // literate Markdown made it a single prose cell).
+    const literate = kind === 'agda' ? assembleDocument([createCodeCell(raw.replace(/\n+$/, ''))]) : raw
+    const { text, renamedFrom } = renameTopLevelModule(literate, 'source')
     // An opened file goes to the route's own slot, never over a chapter's.
     agdaController.docStorage.flush()
     agdaController.docStorageScope = null
     replaceScratchpadSource(text, 'File')
+    if (renamedFrom) textboxContent += moduleRenamedMessage(renamedFrom, 'source.lagda.md')
     onSourceReplaced?.()
   }
   reader.readAsText(file)
@@ -1390,7 +1410,7 @@ $effect(() => {
 <input
   bind:this={fileInput}
   type="file"
-  accept=".agda,.lagda,.lagda.md"
+  accept=".lagda.md,.agda"
   class="sr-only"
   tabindex="-1"
   aria-hidden="true"

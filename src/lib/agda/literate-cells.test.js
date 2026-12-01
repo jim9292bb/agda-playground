@@ -10,6 +10,7 @@ import {
   cellOffsetAtPos,
   cellsFromParsedBlocks,
   normalizeLineEndings,
+  neutralizeFenceLines,
 } from './literate-cells'
 
 describe('createMarkdownCell / createCodeCell', () => {
@@ -224,5 +225,35 @@ describe('normalizeLineEndings', () => {
     const cells = cellsFromParsedBlocks(crlf, parseLiterateBlocks(crlf))
     expect(cells.map(c => c.text)).toEqual(cellsFromParsedBlocks(lf, parseLiterateBlocks(lf)).map(c => c.text))
     expect(cells[1].text).toBe('foo : Set')
+  })
+})
+
+describe('neutralizeFenceLines', () => {
+  it('turns a closing-fence line in a code cell into a comment', () => {
+    expect(neutralizeFenceLines('a : N\n```\nb : N', 'code')).toBe('a : N\n-- ```\nb : N')
+  })
+
+  it('fences a plain or agda code example in prose with ~~~', () => {
+    expect(neutralizeFenceLines('Run:\n```\nnpm i\n```\nthen', 'markdown')).toBe('Run:\n~~~\nnpm i\n~~~\nthen')
+    expect(neutralizeFenceLines('```agda\nx = y\n```', 'markdown')).toBe('~~~agda\nx = y\n~~~')
+  })
+
+  it('leaves a code block in another language alone', () => {
+    const text = '```bash\nls\n```\n\n```\nplain\n```'
+    expect(neutralizeFenceLines(text, 'markdown')).toBe('```bash\nls\n```\n\n~~~\nplain\n~~~')
+  })
+
+  it('keeps every line the same length in prose', () => {
+    const text = '```agda\nx\n```'
+    expect(neutralizeFenceLines(text, 'markdown')).toHaveLength(text.length)
+  })
+})
+
+describe('assemble and parse round trip', () => {
+  it('keeps the cells of a notebook that ends in a code cell', () => {
+    const cells = [createMarkdownCell('# Title'), createCodeCell('x : Set')]
+    const text = assembleDocument(cells)
+    const back = cellsFromParsedBlocks(text, parseLiterateBlocks(text))
+    expect(back.map(c => [c.type, c.text])).toEqual([['markdown', '# Title'], ['code', 'x : Set']])
   })
 })

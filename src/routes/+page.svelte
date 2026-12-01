@@ -23,6 +23,7 @@ import { agdaInputMethod } from '$lib/codemirror/agda-input'
 import { agdaSupport } from '$lib/agda'
 import { getAgdaDocumentVersion, getAgdaGoals } from '$lib/agda/goal-state'
 import { OTHER_TAB_ADOPTED_MESSAGE, OTHER_TAB_CONFLICT_MESSAGE } from '$lib/doc-storage'
+import { agdaFileKind, moduleRenamedMessage, renameTopLevelModule } from '$lib/agda/open-file'
 import { getGoalAtPosition, getGoalRangeById } from '$lib/agda/goals'
 import {
   runAgdaShortcut as runAgdaShortcutShared,
@@ -644,12 +645,20 @@ function openAgdaFile(event) {
   const input = /** @type {HTMLInputElement} */ (event.currentTarget)
   const file = input.files?.[0]
   if (!file) return
+  // Agda reads a file as literate or plain by its extension, and this
+  // buffer is /source.agda: a literate file belongs in the Notebook.
+  if (agdaFileKind(file.name) !== 'agda') {
+    textboxContent += `${file.name}: the playground opens .agda files; open literate Agda (.lagda.md) in the Notebook.\n`
+    input.value = ''
+    return
+  }
   const reader = new FileReader()
   reader.onload = () => {
-    const text = /** @type {string} */ (reader.result)
+    const { text, renamedFrom } = renameTopLevelModule(/** @type {string} */ (reader.result), 'source')
     const view = agdaController.editorView
     if (!view) return
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
+    if (renamedFrom) textboxContent += moduleRenamedMessage(renamedFrom, 'source.agda')
     // The editor no longer holds any example, so the picker shouldn't
     // highlight one.
     selectedExampleId = ''
@@ -942,7 +951,7 @@ $effect(() => {
 <input
   bind:this={fileInput}
   type="file"
-  accept=".agda,.lagda,.lagda.md"
+  accept=".agda"
   class="sr-only"
   tabindex="-1"
   aria-hidden="true"

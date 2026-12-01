@@ -151,6 +151,67 @@ export function cellOffsetAtPos(offsets, pos) {
 }
 
 /**
+ * Rewrites the lines of a cell that Agda's Markdown reader would take as a
+ * fence (Literate.hs: in prose, a line ending in ``` or ```agda opens Agda
+ * code; in code, a line of just ``` closes it), so a cell can't end its own
+ * block or turn prose into code:
+ * - code cell: a ``` line becomes the comment "-- ```";
+ * - markdown cell: a ``` / ```agda code block is fenced with ~~~ instead,
+ *   which Markdown renders the same and Agda ignores (same length, so
+ *   offsets don't move). A ```bash-style block is left alone: Agda skips
+ *   those itself.
+ * @param {string} text
+ * @param {'markdown' | 'code'} type
+ * @returns {string}
+ */
+export function neutralizeFenceLines(text, type) {
+  const lines = text.split('\n')
+  if (type === 'code') {
+    return lines.map(line => (/^\s*```\s*$/.test(line) ? line.replace('```', '-- ```') : line)).join('\n')
+  }
+  /** @type {null | 'agda' | 'other' | 'tilde'} */
+  let open = null
+  const out = lines.map(line => {
+    const fence = /^(\s*)(```|~~~)([A-Za-z0-9-]*)\s*$/.exec(line)
+    if (!fence) return line
+    const [, , marks, lang] = fence
+    if (open === null) {
+      if (marks === '~~~') { open = 'tilde'; return line }
+      if (lang === '' || lang === 'agda') { open = 'agda'; return line.replace('```', '~~~') }
+      open = 'other'
+      return line
+    }
+    if (lang !== '') return line
+    if (open === 'agda' && marks === '```') { open = null; return line.replace('```', '~~~') }
+    if ((open === 'tilde' && marks === '~~~') || (open === 'other' && marks === '```')) open = null
+    return line
+  })
+  return out.join('\n')
+}
+
+/**
+ * The edits that turn `text` into neutralizeFenceLines(text, type), one per
+ * changed line (the line count never changes), as offsets into `text`.
+ * @param {string} text
+ * @param {'markdown' | 'code'} type
+ * @returns {{from: number, to: number, insert: string}[]}
+ */
+export function fenceLineFixes(text, type) {
+  const fixed = neutralizeFenceLines(text, type)
+  if (fixed === text) return []
+  const before = text.split('\n')
+  const after = fixed.split('\n')
+  /** @type {{from: number, to: number, insert: string}[]} */
+  const changes = []
+  let pos = 0
+  before.forEach((line, i) => {
+    if (line !== after[i]) changes.push({ from: pos, to: pos + line.length, insert: after[i] })
+    pos += line.length + 1
+  })
+  return changes
+}
+
+/**
  * Convert CRLF and lone CR line endings to LF. Cell texts must match what
  * their CodeMirror views hold (CodeMirror normalises line breaks), and the
  * fence handling below expects `\n`; a file saved with CRLF otherwise kept
@@ -172,9 +233,16 @@ export function normalizeLineEndings(text) {
  * @returns {LiterateCell[]}
  */
 export function cellsFromParsedBlocks(text, blocks) {
+  // assembleDocument ends a trailing code cell with a blank line, which the
+  // parser returns as one more, empty markdown block: drop it, or every
+  // reload of a notebook ending in code grew an empty cell.
+  const last = blocks[blocks.length - 1]
+  if (blocks.length > 1 && last.type === 'markdown' && text.slice(last.from, last.to).trim() === '') {
+    blocks = blocks.slice(0, -1)
+  }
   return blocks.map(block => {
     const slice = text.slice(block.from, block.to)
-    if (block.type === 'markdown') return createMarkdownCell(slice.replace(/\n+$/, ''))
+    if (block.type === 'markdown') return createMarkdownCell(neutralizeFenceLines(slice.replace(/\n+$/, ''), 'markdown'))
 
     const firstNewline = slice.indexOf('\n')
     const afterOpenFence = firstNewline === -1 ? slice.length : firstNewline + 1
