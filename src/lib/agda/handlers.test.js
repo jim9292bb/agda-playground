@@ -586,6 +586,19 @@ describe('ResponseJSONRaw > DisplayInfo', () => {
   })
 })
 
+describe('ResponseJSONRaw > DisplayInfo without results or goals', () => {
+  it('says what a Search About without hits looked for', () => {
+    const { controller, handlers } = makeSetup('')
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({
+      kind: 'DisplayInfo',
+      info: { kind: 'SearchAbout', search: 'Nat Bool', results: [] },
+    }))
+    expect(controller.queryResults).toEqual([
+      { label: 'Search About', content: 'No definitions about Nat, Bool.' },
+    ])
+  })
+})
+
 describe('ResponseJSONRaw > ClearRunningInfo / RunningInfo', () => {
   it('dispatches a clearRunningInfo effect', () => {
     const { view, handlers } = makeSetup('')

@@ -59,6 +59,16 @@ function copyCurrentTab() {
 }
 
 /** @type {HTMLDivElement | undefined} */
+let tabGroup = $state()
+
+/** Clear goes away with the results, so hand its focus to the tab. */
+function clearQueries() {
+  agdaController.clearQueryResults()
+  const tab = /** @type {HTMLButtonElement | null | undefined} */ (tabGroup?.querySelector('button.active'))
+  tab?.focus()
+}
+
+/** @type {HTMLDivElement | undefined} */
 let textbox = $state(undefined)
 /** @type {number | undefined} */
 let raf
@@ -114,7 +124,7 @@ $effect(() => {
     </header>
   {/if}
   <div class="messages-tabs-row">
-    <div class="messages-tab-group" role="group" aria-label="Message view">
+    <div bind:this={tabGroup} class="messages-tab-group" role="group" aria-label="Message view">
       {#each tabs as tab (tab.id)}
         <button
           type="button"
@@ -130,7 +140,7 @@ $effect(() => {
         type="button"
         class="messages-clear"
         aria-label="Clear query results"
-        onclick={() => agdaController.clearQueryResults()}>Clear</button>
+        onclick={clearQueries}>Clear</button>
     {/if}
     {@render copyButton()}
   </div>

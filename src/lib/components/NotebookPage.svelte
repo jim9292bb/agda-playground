@@ -103,6 +103,7 @@ import 'katex/dist/katex.min.css'
  * initialProfileLabel?: string,
  * picker?: import('svelte').Snippet,
  * onSourceReplaced?: () => void,
+ * onDocChange?: (doc: import('@codemirror/state').Text) => void,
  * }} */
 let {
   title,
@@ -113,6 +114,7 @@ let {
   initialProfileLabel,
   picker,
   onSourceReplaced,
+  onDocChange,
 } = $props()
 
 // Mount-time configuration: which Agda file, storage slot, starting content and
@@ -226,7 +228,10 @@ const cellViews = new Map()
 function hiddenViewUpdateListener(update) {
   const isSyncEcho = update.transactions.some(tr => tr.annotation(fromCellSync))
   // Every edit, from a cell or from Agda, lands in the hidden document.
-  if (update.docChanged) agdaController.docStorage.schedule(() => update.view.state.doc.toString())
+  if (update.docChanged) {
+    agdaController.docStorage.schedule(() => update.view.state.doc.toString())
+    onDocChange?.(update.state.doc)
+  }
 
   if (update.docChanged && !isSyncEcho) {
     const preOffsets = computeCellContentOffsets(cells)
@@ -295,6 +300,7 @@ const hiddenView = new EditorView({
 })
 agdaController.connectEditorView(hiddenView)
 agdaController.docStorage.markSaved(hiddenView.state.doc.toString())
+$effect(() => untrack(() => onDocChange?.(hiddenView.state.doc)))
 agdaController.onJumpToError = cmPosition => focusGlobalPosition(cmPosition)
 
 const reloadAfterAgdaEdit = () => {
@@ -816,6 +822,10 @@ const agdaChordKeymap = EditorView.domEventHandlers({
     if (!view.hasFocus) return false
     return handleAgdaChordKeydown(event, view)
   },
+  // Leaving the editor, or clicking in it, gives up a half-typed chord, as a
+  // mouse click does in Emacs; kept, it would swallow the next key typed.
+  blur() { clearChordProgress() },
+  mousedown() { clearChordProgress() },
 })
 
 // A window-level, capture-phase listener is needed *in addition to* each
@@ -1019,8 +1029,13 @@ function enterMarkdownEditMode(cellId) {
   void tick().then(() => cellViews.get(cellId)?.focus())
 }
 
-function exitMarkdownEditMode() {
+async function exitMarkdownEditMode() {
+  const cellId = editingMarkdownCellId
   editingMarkdownCellId = null
+  await tick()
+  // "Done" is gone with the editor; stay on this block.
+  const editButton = /** @type {HTMLButtonElement | null | undefined} */ (scrollerEl?.querySelector(`[data-edit-cell="${cellId}"]`))
+  editButton?.focus({ preventScroll: true })
 }
 
 function clearScratchpadInteractionState() {
@@ -1407,7 +1422,7 @@ $effect(() => {
                      (markdown-preview.js, now removed); unchanged here. -->
                 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
                 <div class="literate-markdown-content">{@html renderNotebookMarkdown(cell.text)}</div>
-                <button type="button" class="literate-markdown-edit-btn" aria-label="Edit this text block" onclick={() => enterMarkdownEditMode(cell.id)}>Edit</button>
+                <button type="button" class="literate-markdown-edit-btn" data-edit-cell={cell.id} aria-label="Edit this text block" onclick={() => enterMarkdownEditMode(cell.id)}>Edit</button>
               </div>
             {:else}
               <LiterateCellEditor

@@ -39,6 +39,27 @@ const environments = $derived(deployProfiles.map(profile => ({ label: profile.la
 const current = $derived(environments.find(e => e.label === agdaController.selectedProfileLabel) ?? environments[0])
 const switching = $derived(agdaController.alsWorkerStatus === 'loading' || agdaController.alsWorkerStatus === 'deactivating')
 
+/** @type {HTMLButtonElement | undefined} */
+let restartEl = $state()
+let restarting = false
+
+function restart() {
+  restarting = true
+  void agdaController.restartALSWASM()
+}
+
+// Restart is disabled while Agda restarts, which drops the focus it had.
+// Give it back unless the user has gone elsewhere.
+$effect(() => {
+  if (agdaController.alsWorkerStatus !== 'active' || !restarting) return
+  restarting = false
+  // Chrome drops a disabled button's focus only when it next draws the page,
+  // which a quick restart can beat: look once that has happened.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (document.activeElement === document.body) restartEl?.focus()
+  }))
+})
+
 let open = $state(false)
 /** @type {HTMLButtonElement | undefined} */
 let toggleEl = $state()
@@ -89,9 +110,10 @@ function onListKeydown(event) {
       style="color: {statusMeta.tone === 'neutral' ? 'var(--app-text-muted)' : `var(--app-${statusMeta.tone}-text)`}">{statusMeta.label}{progress ? ` ${progress}` : ''}</span>
     <span class="agda-status-spacer"></span>
     <button
+      bind:this={restartEl}
       type="button"
       class="agda-status-btn"
-      onclick={() => agdaController.restartALSWASM()}
+      onclick={restart}
       disabled={agdaController.alsWorkerStatus !== 'active'}>
       <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"></path></svg>
       Restart

@@ -8,6 +8,7 @@ import CommandsMenu from '$lib/components/CommandsMenu.svelte'
  *   label: string,
  *   icon?: 'copy' | 'open' | 'export',
  *   run: () => void,
+ *   done?: string,
  *   collapse?: 'early' | 'late',
  * }} EditorAction
  */
@@ -16,6 +17,9 @@ import CommandsMenu from '$lib/components/CommandsMenu.svelte'
  * The editor panel's own head: the route's picker (examples or chapters),
  * the Commands menu, then the document's actions (Copy / Open / Export, and
  * + Markdown / + Code in notebooks) on the right.
+ *
+ * While an action's `done` is set ("Copied"), it stands in for its label,
+ * with a check mark (on the "More actions" button when the row has no room).
  *
  * Fits whatever width the editor panel has (measured, not the window's
  * width, since the panel's share is draggable): under 640px the actions drop
@@ -47,6 +51,7 @@ const hasEarly = $derived(actions.some(action => action.collapse === 'early'))
 let overflowOpen = $state(false)
 let width = $state(Infinity)
 const size = $derived(width <= 420 ? 'narrow' : width <= 640 ? 'medium' : 'wide')
+const doneInMenu = $derived(size === 'narrow' ? actions.find(action => action.done)?.done : undefined)
 // Widening the panel back puts every action in the row: nothing left to list.
 const menuShown = $derived(overflowOpen && size !== 'wide')
 
@@ -73,7 +78,9 @@ function closeOverflow(restoreFocus = true) {
 
 /** @param {EditorAction} action */
 function runFromOverflow(action) {
-  closeOverflow(false)
+  // Back to the button first: an action that has somewhere better to put the
+  // focus (the editor, a new block) does so itself.
+  closeOverflow()
   action.run()
 }
 
@@ -100,8 +107,10 @@ function onOverflowKeydown(event) {
 }
 </script>
 
-{#snippet icon(/** @type {EditorAction['icon']} */ name)}
-  {#if name === 'copy'}
+{#snippet icon(/** @type {EditorAction['icon'] | 'done'} */ name)}
+  {#if name === 'done'}
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
+  {:else if name === 'copy'}
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V4H4v12h4"></path></svg>
   {:else if name === 'open'}
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3z"></path></svg>
@@ -124,11 +133,11 @@ function onOverflowKeydown(event) {
             class:has-icon={Boolean(action.icon)}
             data-collapse={action.collapse ?? 'late'}
             data-action={action.id}
-            aria-label={action.label}
-            title={action.label}
+            aria-label={action.done ?? action.label}
+            title={action.done ?? action.label}
             onclick={action.run}>
-            {@render icon(action.icon)}
-            <span class="editor-action-label">{action.label}</span>
+            {@render icon(action.done ? 'done' : action.icon)}
+            <span class="editor-action-label">{action.done ?? action.label}</span>
           </button>
         {/each}
         <div class="editor-overflow" class:has-early={hasEarly}>
@@ -136,13 +145,17 @@ function onOverflowKeydown(event) {
             bind:this={overflowToggleEl}
             type="button"
             class="editor-action editor-overflow-toggle"
-            aria-label="More actions"
-            title="More actions"
+            aria-label={doneInMenu ?? 'More actions'}
+            title={doneInMenu ?? 'More actions'}
             aria-haspopup="menu"
             aria-expanded={menuShown}
             aria-controls="editor-overflow-menu"
             onclick={() => (menuShown ? closeOverflow() : openOverflow())}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" class="filled"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+            {#if doneInMenu}
+              {@render icon('done')}
+            {:else}
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="filled"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+            {/if}
           </button>
           {#if menuShown}
             <div class="editor-overflow-backdrop" role="presentation" onclick={() => closeOverflow(false)}></div>

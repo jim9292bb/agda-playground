@@ -82,9 +82,9 @@ function closeMenu({ restoreFocus = true } = {}) {
 
 /** @param {MenuItem} item */
 function runItem(item) {
-  // The command usually hands focus to the editor itself; don't pull it back
-  // to the toggle afterwards.
-  closeMenu({ restoreFocus: false })
+  // Back to the toggle first: most commands then hand the focus to the
+  // editor, and the others (Copy, or no block chosen yet) leave it here.
+  closeMenu()
   item.run()
 }
 

@@ -51,6 +51,25 @@ describe('formatOutputForm', () => {
   })
 })
 
+describe('formatOutputForm after a constraint of several lines', () => {
+  it('puts the range and the reasons on a line of their own, as Agda does', () => {
+    // Native Agda 2.7.0.1's JSON and *Constraints* text for a stuck instance search.
+    expect(formatOutputForm({
+      constraint: {
+        kind: 'FindInstanceOF', constraintObj: '_r_10', type: 'Show _A_9',
+        candidates: [{ type: 'Show N', value: 'showN' }, { type: 'Show B', value: 'showB' }],
+      },
+      problems: [], range: [], unblocker: { blockers: [], kind: 'UnblockOnAny' },
+    })).toBe([
+      'Resolve instance argument _r_10 : Show _A_9',
+      '  Candidate:',
+      '    showN = showN : Show N',
+      '    showB = showB : Show B',
+      '  (stuck)',
+    ].join('\n'))
+  })
+})
+
 describe('formatBlocker', () => {
   it.each([
     [{ kind: 'UnblockOnMeta', meta: { id: 4, module: 9 } }, '_4'],
@@ -90,7 +109,7 @@ describe('formatOutputConstraint', () => {
     expect(formatOutputConstraint({
       kind: 'FindInstanceOF', constraintObj: '_1', type: 'Show N',
       candidates: [{ value: 'showN', type: 'Show N' }],
-    })).toBe('Resolve instance argument _1 : Show N\n  Candidate:\n    showN : Show N')
+    })).toBe('Resolve instance argument _1 : Show N\n  Candidate:\n    showN = showN : Show N')
   })
 
   it("falls back to the raw JSON for a kind it doesn't know", () => {

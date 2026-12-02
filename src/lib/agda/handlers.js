@@ -5,7 +5,7 @@ import { buildGoalTransaction, buildLegacyGoalTransaction } from './goals'
 import { getAgdaGoalById, goalToLegacyRange } from './goal-state'
 import { removeGoalBoundary, replaceGoal, replaceGoalClause } from './editor-mutations'
 import { agdaUtf8PositionToCm, focusAgdaUtf8Position, toAgdaDiagnostic } from './diagnostics'
-import { formatConstraints } from './constraints'
+import { formatConstraintRange, formatConstraints } from './constraints'
 
 /** @import { EditorView } from '@codemirror/view' */
 /** @import { ALSMessageRouter } from './transport' */
@@ -83,7 +83,8 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
    *  instance, mirrored by agda-mode-vscode's `Agda.res`) -- without this,
    *  a goal's AllGoalsWarnings entry is indistinguishable from any other.
    *  An unsolved meta that isn't a goal (an invisible goal) already comes
-   *  with its own name, e.g. `_17`, and is printed as is.
+   *  with its own name, e.g. `_17`, and is printed as is, with where it is:
+   *  nothing else in the app says so.
    *  @param {any} constraint */
   function formatConstraint(constraint) {
     const id = 'id' in (constraint.constraintObj ?? {})
@@ -94,8 +95,10 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     // upstream's own `Pretty (OutputConstraint ...)` instance
     // (BasicOps.hs) renders it as "Sort <the goal itself>", not
     // "<goal> : Sort <value>".
-    if (constraint.type) return `${id} : ${constraint.type}`
-    if (constraint.kind === 'JustSort') return `Sort ${id}`
+    const range = 'id' in (constraint.constraintObj ?? {}) ? '' : formatConstraintRange(constraint.constraintObj?.range)
+    const location = range && ` [ at ${range} ]`
+    if (constraint.type) return `${id} : ${constraint.type}${location}`
+    if (constraint.kind === 'JustSort') return `Sort ${id}${location}`
     return JSON.stringify(constraint)
   }
 
@@ -258,7 +261,7 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
       case 'IntroNotFound':  return { label: 'Intro', content: 'No introduction forms found.' }
       case 'IntroConstructorUnknown': return { label: 'Intro', content: formatIntroConstructors(info.constructors) }
       case 'WhyInScope':     return { label: 'Why in Scope', content: info.message ?? '' }
-      case 'SearchAbout':    return { label: 'Search About', content: formatNameTermList(info.results) }
+      case 'SearchAbout':    return { label: 'Search About', content: formatNameTermList(info.results) || `No definitions about ${info.search.trim().split(/\s+/).join(', ')}.` }
       case 'ModuleContents': return { label: 'Module Contents', content: formatModuleContents(info) }
       case 'NormalForm':     return { label: 'Normal Form', content: info.expr ?? '' }
       case 'InferredType':   return { label: 'Inferred Type', content: info.expr ?? '' }

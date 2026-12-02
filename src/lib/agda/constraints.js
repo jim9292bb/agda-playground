@@ -94,7 +94,8 @@ export function formatOutputConstraint(c) {
     case 'SizeLtSat': return `Not empty type of sizes: ${text(c.type)}`
     case 'FindInstanceOF': {
       const candidates = (c.candidates ?? []).map(/** @param {{ value: unknown, type: unknown }} candidate */ candidate =>
-        `    ${ofType(text(candidate.value), candidate.type)}`)
+        // Agda prints `name = term`; both are filled from the same term.
+        `    ${text(candidate.value)} = ${ofType(text(candidate.value), candidate.type)}`)
       return [
         `Resolve instance argument ${ofType(text(c.constraintObj), c.type)}`,
         '  Candidate:',
@@ -132,7 +133,7 @@ export function formatBlocker(blocker) {
 /** Agda's `prettyShow` of a range, without the file (always the one being
  *  edited here): `line,col-col`, or `line,col-line,col` across lines.
  *  @param {ConstraintInterval[] | undefined} range */
-function formatConstraintRange(range) {
+export function formatConstraintRange(range) {
   return (range ?? []).map(({ start, end }) => start.line === end.line
     ? `${start.line},${start.col}-${end.col}`
     : `${start.line},${start.col}-${end.line},${end.col}`).join(', ')
@@ -164,7 +165,12 @@ export function formatOutputForm(form) {
   if (problems.length === 1) reasons.push(`belongs to problem ${problems[0]}`)
   else if (problems.length > 1) reasons.push(`belongs to problems ${problems.join(', ')}`)
   if (reasons.length) parts.push(`(${reasons.join(', ')})`)
-  return parts.join(' ')
+  // Agda's `<?>`: what follows a constraint of several lines goes on its own
+  // line, indented, so that it doesn't read as part of the last one.
+  const [constraint, ...details] = parts
+  return details.length && constraint.includes('\n')
+    ? `${constraint}\n  ${details.join(' ')}`
+    : parts.join(' ')
 }
 
 /** @param {AgdaOutputForm[] | undefined} constraints */

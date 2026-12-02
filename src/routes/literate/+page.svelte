@@ -1,6 +1,9 @@
 <script>
 import HeaderExamplePicker from '$lib/components/HeaderExamplePicker.svelte'
 import NotebookPage from '$lib/components/NotebookPage.svelte'
+import { parseLiterateBlocks } from '$lib/agda/literate-blocks'
+import { assembleDocument, cellsFromParsedBlocks } from '$lib/agda/literate-cells'
+import { matchingExampleId } from '$lib/example-match'
 
 /** @param {string} code */
 function wrapAsLiterate(code) {
@@ -107,13 +110,17 @@ ${wrapAsLiterate('one : N\none = s z\n')}`,
   },
 ]
 
-let selectedExampleId = $state('cubical-prelude')
+let selectedExampleId = $state('')
+// As the notebook writes them out, which is how an opened one compares.
+const assembledExamples = scratchpadExamples.map(({ id, source }) => ({
+  id,
+  source: assembleDocument(cellsFromParsedBlocks(source, parseLiterateBlocks(source))),
+}))
 /** @type {NotebookPage | undefined} */
 let notebook = $state()
 
 /** @param {string} exampleId */
 function selectScratchpadExample(exampleId) {
-  selectedExampleId = exampleId
   const example = scratchpadExamples.find(example => example.id === exampleId)
   if (example) notebook?.loadSource(example.source)
 }
@@ -126,7 +133,7 @@ function selectScratchpadExample(exampleId) {
   storageNamespace="literate"
   sourceFileName="source.lagda.md"
   {defaultSource}
-  onSourceReplaced={() => { selectedExampleId = '' }}>
+  onDocChange={doc => { selectedExampleId = matchingExampleId(assembledExamples, doc) }}>
   {#snippet picker()}
     <HeaderExamplePicker examples={scratchpadExamples} {selectedExampleId} onSelect={selectScratchpadExample} />
   {/snippet}

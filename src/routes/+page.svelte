@@ -13,6 +13,7 @@ import AboutPanel from '$lib/components/AboutPanel.svelte'
 import HeaderExamplePicker from '$lib/components/HeaderExamplePicker.svelte'
 import AgdaSidePanel from '$lib/components/AgdaSidePanel.svelte'
 import { MobilePanelState } from '$lib/mobile-panel-state.svelte'
+import { matchingExampleId } from '$lib/example-match'
 import { loadSplitRatio, saveSplitRatio } from '$lib/split-ratio'
 import AppHeader from '$lib/components/AppHeader.svelte'
 import EditorPanelHead from '$lib/components/EditorPanelHead.svelte'
@@ -494,6 +495,10 @@ const agdaChordKeymap = EditorView.domEventHandlers({
   keydown(event, view) {
     return handleAgdaChordKeydown(event, view)
   },
+  // Leaving the editor, or clicking in it, gives up a half-typed chord, as a
+  // mouse click does in Emacs; kept, it would swallow the next key typed.
+  blur() { clearChordProgress() },
+  mousedown() { clearChordProgress() },
 })
 
 /** @type {import('svelte/attachments').Attachment} */
@@ -516,7 +521,10 @@ function codeMirror(el) {
       // after the Agda keymaps so any future Agda Tab binding would win.
       keymap.of([indentWithTab]),
       EditorView.updateListener.of(update => {
-        if (update.docChanged) agdaController.docStorage.schedule(() => update.view.state.doc.toString())
+        if (update.docChanged) {
+          agdaController.docStorage.schedule(() => update.view.state.doc.toString())
+          selectedExampleId = matchingExampleId(scratchpadExamples, update.state.doc)
+        }
         const goalEffects = update.transactions.some(tr => tr.effects.length > 0)
         if (update.selectionSet || update.docChanged || goalEffects) {
           syncGoalPanel(update.view)
@@ -543,6 +551,7 @@ function codeMirror(el) {
   })
 
   agdaController.connectEditorView(ev)
+  selectedExampleId = matchingExampleId(scratchpadExamples, ev.state.doc)
   const captureAgdaChord = (/** @type {KeyboardEvent} */ event) => {
     if (handleAgdaChordKeydown(event, ev)) {
       event.stopImmediatePropagation()
@@ -614,7 +623,6 @@ function replaceScratchpadSource(source, message = 'Example loaded into editor. 
 
 /** @param {string} exampleId */
 function selectScratchpadExample(exampleId) {
-  selectedExampleId = exampleId
   const example = scratchpadExamples.find(example => example.id === exampleId)
   if (example) replaceScratchpadSource(example.source)
 }
@@ -629,9 +637,24 @@ function closeSettingsPanel() {
   agdaController.editorView?.focus()
 }
 
-function copyEditorCode() {
+let codeCopied = $state(false)
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let codeCopiedTimer
+
+async function copyEditorCode() {
   const text = agdaController.editorView?.state.doc.toString() ?? ''
-  navigator.clipboard.writeText(text)
+  try {
+    // Missing on a plain-http address other than localhost.
+    if (!navigator.clipboard) throw new Error('this page has no access to the clipboard')
+    await navigator.clipboard.writeText(text)
+  } catch (err) {
+    textboxContent += `Copy failed: ${err instanceof Error ? err.message : String(err)}\n`
+    selectedMessageTab = 'log'
+    return
+  }
+  codeCopied = true
+  clearTimeout(codeCopiedTimer)
+  codeCopiedTimer = setTimeout(() => { codeCopied = false }, 1500)
 }
 
 function exportAgdaFile() {
@@ -666,7 +689,6 @@ function openAgdaFile(event) {
     if (renamedFrom) textboxContent += moduleRenamedMessage(renamedFrom, 'source.agda')
     // The editor no longer holds any example, so the picker shouldn't
     // highlight one.
-    selectedExampleId = ''
   }
   reader.readAsText(file)
   input.value = ''
@@ -737,7 +759,7 @@ async function loadAgdaFile() {
 }
 
 let textboxContent = $state('')
-let selectedExampleId = $state('cubical-prelude')
+let selectedExampleId = $state('')
 let panelGoalInfos = $state(/** @type {{id: number | string, range?: string, type?: string, context?: import('$lib/agda/effects').GoalContextSection[]}[]} */([]))
 let activeGoalId = $state(/** @type {number | string | null} */(null))
 let activeGoalDetailRequestKey = $state('')
@@ -814,11 +836,11 @@ const commandsMenuFileActions = [
   { id: 'export-file', label: 'Export file', run: () => exportAgdaFile() },
 ]
 /** The editor head's buttons (also in the Commands menu, above). */
-const editorActions = [
-  { id: 'copy-code', label: 'Copy', icon: /** @type {const} */ ('copy'), run: () => copyEditorCode() },
+const editorActions = $derived([
+  { id: 'copy-code', label: 'Copy', icon: /** @type {const} */ ('copy'), done: codeCopied ? 'Copied' : undefined, run: () => copyEditorCode() },
   { id: 'open-file', label: 'Open', icon: /** @type {const} */ ('open'), run: () => fileInput.click() },
   { id: 'export-file', label: 'Export', icon: /** @type {const} */ ('export'), run: () => exportAgdaFile() },
-]
+])
 let settingsPanelVisible = $state(false)
 let aboutPanelVisible = $state(false)
 /** @type {HTMLInputElement} */
@@ -960,6 +982,11 @@ $effect(() => {
   tabindex="-1"
   aria-hidden="true"
   onchange={openAgdaFile}>
+
+<!-- A notebook's title would otherwise stay after switching here. -->
+<svelte:head>
+  <title>Agda Playground</title>
+</svelte:head>
 
 <main
   class="app-main"

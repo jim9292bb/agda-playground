@@ -50,6 +50,19 @@ const settingsSegments = [
 
 let selectedSettingsSegment = $state('general')
 
+/** The keys `role="tab"` promises: arrows, Home and End. @param {KeyboardEvent} event */
+function onTabKeydown(event) {
+  const index = settingsSegments.findIndex(segment => segment.id === selectedSettingsSegment)
+  const count = settingsSegments.length
+  /** @type {Record<string, number>} */
+  const targets = { ArrowRight: (index + 1) % count, ArrowLeft: (index + count - 1) % count, Home: 0, End: count - 1 }
+  if (!Object.hasOwn(targets, event.key)) return
+  event.preventDefault()
+  const { id } = settingsSegments[targets[event.key]]
+  selectedSettingsSegment = id
+  document.getElementById(`settings-tab-${id}`)?.focus()
+}
+
 // Reset to the first segment each time the panel opens, matching the
 // prior behavior when this reset lived in the page's openSettingsPanel().
 $effect(() => {
@@ -81,6 +94,9 @@ $effect(() => {
             type="button"
             class:active={selectedSettingsSegment === segment.id}
             role="tab"
+            id={`settings-tab-${segment.id}`}
+            tabindex={selectedSettingsSegment === segment.id ? 0 : -1}
+            onkeydown={onTabKeydown}
             aria-selected={selectedSettingsSegment === segment.id}
             aria-controls={`settings-panel-${segment.id}`}
             onclick={() => { selectedSettingsSegment = segment.id }}>
@@ -105,7 +121,7 @@ $effect(() => {
               </label>
               <div class="settings-option">
                 <strong>Source buffer</strong>
-                <span>Single-file `/source.agda` playground</span>
+                <span>A single file, {agdaController.currentFilePath}</span>
               </div>
               <div class="settings-option">
                 <strong>Persistence</strong>
