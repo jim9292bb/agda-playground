@@ -51,6 +51,7 @@ import {
 import {
   fromCellSync,
   translateCellChangesToGlobal,
+  translateCellHighlightToGlobal,
   translateGlobalChangesToCells,
   cellPositionToGlobal,
   globalPositionToCell,
@@ -911,7 +912,8 @@ function cellSyncExtensions(cellId, cellType) {
           cells[idx].text = update.state.doc.toString()
           const preOffsets = computeCellContentOffsets(cells)
           const specs = translateCellChangesToGlobal(preOffsets[idx].from, update.changes)
-          if (specs.length) hiddenView.dispatch({ changes: specs, annotations: fromCellSync.of(true) })
+          const effects = translateCellHighlightToGlobal(preOffsets[idx].from, update.transactions.flatMap(tr => tr.effects))
+          if (specs.length) hiddenView.dispatch({ changes: specs, effects, annotations: fromCellSync.of(true) })
         } else {
           cells[idx].text = update.state.doc.toString()
         }

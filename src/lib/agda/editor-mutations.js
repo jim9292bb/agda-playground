@@ -195,7 +195,24 @@ export function removeGoalBoundary(editorView, interactionPoint, paren, fallback
   if (content === null) return false
 
   const replacement = paren ? `(${content})` : content
-  replaceRangeAndRemoveGoal(editorView, range, interactionPoint, convertBareGoalMarkers(editorView, replacement))
+  const expanded = convertBareGoalMarkers(editorView, replacement)
+  if (!content || expanded !== replacement) {
+    replaceRangeAndRemoveGoal(editorView, range, interactionPoint, expanded)
+    return true
+  }
+  // Take away only what surrounds the contents: Agda has just highlighted
+  // them where they are, "so that the highlighting is moved together with the
+  // text when the hole goes away" (InteractionTop.hs, give_gen).
+  const contentFrom = range.from + text.indexOf(content, 2)
+  editorView.dispatch({
+    changes: [
+      { from: range.from, to: contentFrom, insert: paren ? '(' : '' },
+      { from: contentFrom + content.length, to: range.to, insert: paren ? ')' : '' },
+    ],
+    selection: { anchor: range.from + replacement.length },
+    effects: removeGoalInfo.of(interactionPoint),
+    annotations: ownUndoStep,
+  })
   return true
 }
 

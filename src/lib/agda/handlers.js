@@ -1,8 +1,9 @@
-import { clearHighlight, clearRunningInfo, emitRunningInfo, setGoalInfo } from './effects'
+import { clearHighlight, clearHighlightBefore, clearRunningInfo, emitRunningInfo, setGoalInfo } from './effects'
 import { alsHighlightingInfosDirectSchema, alsInteractionPointsSchema } from './schema'
 import { buildHighlightEffects, highlightState } from './highlight'
 import { buildGoalTransaction, buildLegacyGoalTransaction } from './goals'
 import { getAgdaGoalById, goalToLegacyRange } from './goal-state'
+import { offsetTable } from '$lib/codemirror/offsets'
 import { removeGoalBoundary, replaceGoal, replaceGoalClause } from './editor-mutations'
 import { agdaUtf8PositionToCm, focusAgdaUtf8Position, toAgdaDiagnostic } from './diagnostics'
 import { formatConstraintRange, formatConstraints } from './constraints'
@@ -29,6 +30,11 @@ import { formatConstraintRange, formatConstraints } from './constraints'
  * @prop {boolean} [replaceGoals] set for a Load: its InteractionPoints are
  *   every goal, and replace the tracked ones (agda-mode-vscode
  *   Goals.resetGoalIndicesOnLoad) instead of being merged in
+ * @prop {number} [checkedUpTo] set when a notebook command has Agda check
+ *   only the document's first part again: where, in the document as synced,
+ *   that part ends. The highlighting after it is kept.
+ * @prop {number} goalExpansions how many times a response's `?` goals were
+ *   written out as `{!   !}`, each one an edit Agda already knows about
  * @prop {(label: string, content: string) => void} appendQueryResult
  * @prop {string} currentFilePath
  * @prop {((cmPosition: number) => void) | undefined} [onJumpToError] overrides
@@ -76,6 +82,20 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     if (!controller.runDiscarded) return true
     console.warn(`Ignored Agda ${responseKind} response: the document was replaced while the command ran`)
     return false
+  }
+
+  /** Clears the highlighting of the text the running command has checked.
+   *  @param {boolean} onlyTokenBased */
+  function clearHighlighting(onlyTokenBased) {
+    const { checkedUpTo } = controller
+    editorView.dispatch({
+      effects: checkedUpTo === undefined
+        ? clearHighlight.of(onlyTokenBased)
+        : clearHighlightBefore.of({
+          pos: editorView.state.field(offsetTable).uncommitted.mapPos(checkedUpTo),
+          onlyTokenBased,
+        }),
+    })
   }
 
   /** Prefixes with the goal's own id, matching upstream's `"?N : type"` /
@@ -467,21 +487,14 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
       // same ClearHighlighting response and always does a full reset
       // (Response.res, State__Response.res). Match that here rather than
       // treating them differently.
-      editorView.dispatch({
-        effects: clearHighlight.of(false),
-      })
+      clearHighlighting(false)
     },
     HighlightingInfo({ direct, info }) {
       if (!shouldAcceptEditorResponse('HighlightingInfo')) return
       if (!direct) {
         throw new Error('indrect highlighting is not implemented')
       }
-      // Agda (~2.8)'s codebase does not contain any instance of (Resp_HighlightingInfo ... RemoveHighlighting)
-      if (info.remove) {
-        editorView.dispatch({
-          effects: clearHighlight.of(true)
-        })
-      }
+      if (info.remove) clearHighlighting(true)
       editorView.dispatch({
         effects: buildHighlightEffects(editorView.state, info.payload)
       })
@@ -489,9 +502,11 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     InteractionPoints({ interactionPoints }) {
       if (!shouldAcceptEditorResponse('InteractionPoints')) return
       const transaction = buildGoalTransaction(editorView.state, interactionPoints, { replace: controller.replaceGoals })
+      const before = editorView.state.doc
       editorView.dispatch({
         ...transaction,
       })
+      if (editorView.state.doc !== before) controller.goalExpansions++
     },
     GiveAction({ interactionPoint, giveResult }) {
       if (!shouldAcceptEditorResponse('GiveAction')) {

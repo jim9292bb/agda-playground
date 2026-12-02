@@ -47,6 +47,8 @@ export type AgdaCommandOptions = {
   pendingCaseSplitGoal?: PendingGoal,
   /** A Load: its InteractionPoints replace the tracked goals. */
   replaceGoals?: boolean,
+  /** The document is checked only up to here; see handlers.js's Controller. */
+  checkedUpTo?: number,
 }
 
 /** What one command's responses reported, read before the next one runs. */
@@ -141,6 +143,8 @@ export class AgdaController {
    *  currently loaded into ALS, `'ALL'` after a full loadAgdaFile(), or null
    *  before any load — see syncTruncatedSourceFileToDrive(). */
   private _lastLoadedBlockKey: string | null = null
+  /** The same prefix once the load's `?` goals were written out as `{!   !}`. */
+  private _expandedBlockKey: string | null = null
 
   editorView?: EditorView
   lspClient?: LSPClient
@@ -621,7 +625,7 @@ export class AgdaController {
    * shared by loadAgdaFile() and syncTruncatedSourceFileToDrive() so the
    * two can't drift out of sync with each other.
    */
-  private async _loadAndHighlightCurrentDrive() {
+  private async _loadAndHighlightCurrentDrive(checkedUpTo?: number) {
     const encodedFilePath = JSON.stringify(this.currentFilePath)
 
     await this.resetDriveProxyStats()
@@ -630,7 +634,7 @@ export class AgdaController {
       const result = await this.runAgdaCommand({
         tag: 'CmdReq',
         contents: `IOTCM ${encodedFilePath} NonInteractive Direct (Cmd_load ${encodedFilePath} ${JSON.stringify(loadArgs)})`,
-      }, { replaceGoals: true })
+      }, { replaceGoals: true, checkedUpTo })
       throwIfAgdaFailed(result, this.currentFilePath)
       }, { file: this.currentFilePath })
     } finally {
@@ -643,7 +647,7 @@ export class AgdaController {
       await this.runAgdaCommand({
         tag: 'CmdReq',
         contents: `IOTCM ${encodedFilePath} NonInteractive Direct (Cmd_tokenHighlighting ${encodedFilePath} Keep)`,
-      }, { suppressAgdaInternalErrors: true })
+      }, { suppressAgdaInternalErrors: true, checkedUpTo })
       }, { file: this.currentFilePath })
     } finally {
       await this.appendDriveProxyStats('Drive proxy after token highlighting')
@@ -656,6 +660,7 @@ export class AgdaController {
     // Any subsequent per-command truncated sync must reload, even if it
     // targets a block index whose key happens to collide with a stale one.
     this._lastLoadedBlockKey = 'ALL'
+    this._expandedBlockKey = null
   }
 
   /**
@@ -672,14 +677,28 @@ export class AgdaController {
   /** `force`: an explicit Load always re-checks, as Emacs's agda2-load
    *  always sends Cmd_load; the cache only spares a goal command's presync. */
   async syncTruncatedSourceFileToDrive(view: EditorView, blocks: LiterateBlock[], blockIndex: number, { force = false } = {}) {
-    const key = `${getAgdaDocumentVersion(view.state)}:${blockIndex}`
+    const version = getAgdaDocumentVersion(view.state)
+    const key = `${version}:${blockIndex}`
     if (!force && key === this._lastLoadedBlockKey) return
 
     const full = view.state.doc.toString()
     const truncated = truncateToBlock(full, blocks, blockIndex)
+    if (!force && key === this._expandedBlockKey) {
+      // Agda has checked this very prefix; only its `?`s were written out
+      // since. Positions are to count from the text as it is now, as they do
+      // on `/`, where every command syncs the file first.
+      await this._syncTruncatedStringToDrive(truncated)
+      if (truncated !== full) await this._writeDriveFile(full)
+      this._lastLoadedBlockKey = key
+      return
+    }
+
+    const expansionsBefore = this.alsRouter?.goalExpansions ?? 0
     await this._syncTruncatedStringToDrive(truncated)
     try {
-      await this._loadAndHighlightCurrentDrive()
+      // A command's own check leaves the later cells' highlighting alone; an
+      // explicit Load shows what it has checked.
+      await this._loadAndHighlightCurrentDrive(force ? undefined : truncated.length)
     } finally {
       // Hover type-checks the file on the drive (ALS onHover), so leaving
       // the prefix there made every name in a later cell "Not in scope".
@@ -687,6 +706,10 @@ export class AgdaController {
       if (truncated !== full) await this._writeDriveFile(full)
     }
     this._lastLoadedBlockKey = key
+    // The version this load's own expansions lead to. An edit by the user
+    // takes the document past it.
+    const expansions = (this.alsRouter?.goalExpansions ?? 0) - expansionsBefore
+    this._expandedBlockKey = expansions ? `${version + expansions}:${blockIndex}` : null
   }
 
   /** Commands waiting for, or holding, the one Agda session. */
@@ -704,6 +727,7 @@ export class AgdaController {
     this.cancelRunningCommand?.()
     // A new worker has loaded nothing, whatever the last prefix was.
     this._lastLoadedBlockKey = null
+    this._expandedBlockKey = null
   }
 
   /** Bumped when the document is replaced wholesale: runs issued for the
@@ -793,6 +817,7 @@ export class AgdaController {
     router.suppressAgdaInternalErrors = options.suppressAgdaInternalErrors ?? false
     router.suppressDisplayInfo = options.suppressDisplayInfo ?? false
     router.replaceGoals = options.replaceGoals ?? false
+    router.checkedUpTo = options.checkedUpTo
     router.runDiscarded = false
     const cancelled = new Promise<never>((_, reject) => {
       this.cancelRunningCommand = () => reject(new Error(AGDA_RESTARTED_MESSAGE))
@@ -826,6 +851,7 @@ export class AgdaController {
       router.pendingCaseSplitGoal = undefined
       router.runDiscarded = false
       router.replaceGoals = false
+      router.checkedUpTo = undefined
     }
   }
 

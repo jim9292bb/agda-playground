@@ -40,6 +40,8 @@ function makeController() {
     pendingCaseSplitGoal: /** @type {any} */ (undefined),
     pendingGiveGoal: /** @type {any} */ (undefined),
     runDiscarded: false,
+    checkedUpTo: /** @type {number | undefined} */ (undefined),
+    goalExpansions: 0,
     /** @type {{label: string, content: string}[]} */
     queryResults: [],
     appendQueryResult(/** @type {string} */ label, /** @type {string} */ content) {
@@ -702,5 +704,39 @@ describe('ResponseJSONRaw > MakeCase', () => {
       clauses: ['zero -> ?', 'suc n -> ?'],
     }))
     expect(view.state.doc.toString()).toBe('  zero -> {!   !}\n  suc n -> {!   !}')
+  })
+})
+
+describe('a notebook command that has Agda check only the first cells again', () => {
+  /** @param {import('@codemirror/state').EditorState} state */
+  const highlighted = state => {
+    /** @type {string[]} */
+    const found = []
+    state.field(highlightState).aspects.between(0, state.doc.length, (from, to) => { found.push(state.sliceDoc(from, to)) })
+    return found
+  }
+  /** @param {[number, number]} range */
+  const token = range => ({ range, atoms: ['function'], tokenBased: 'NotOnlyTokenBased', note: '', definitionSite: null })
+
+  it('clears the highlighting of those cells alone, also after an edit', () => {
+    const { view, controller, handlers } = makeSetup('one two')
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({
+      kind: 'HighlightingInfo', direct: true, info: { remove: false, payload: [token([1, 4]), token([5, 8])] },
+    }))
+    expect(highlighted(view.state)).toEqual(['one', 'two'])
+    controller.checkedUpTo = 3
+    view.dispatch({ changes: { from: 0, insert: '-- typed meanwhile ' } })
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({ kind: 'ClearHighlighting', tokenBased: 'NotOnlyTokenBased' }))
+    expect(highlighted(view.state)).toEqual(['two'])
+  })
+
+  it('counts the edits that write a `?` out as a hole', () => {
+    const { view, controller, handlers } = makeSetup('a = ?')
+    const interactionPoints = [{ id: 0, range: [{ start: { pos: 5, line: 1, col: 5 }, end: { pos: 6, line: 1, col: 6 } }] }]
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({ kind: 'InteractionPoints', interactionPoints }))
+    expect(view.state.doc.toString()).toBe('a = {!   !}')
+    expect(controller.goalExpansions).toBe(1)
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({ kind: 'InteractionPoints', interactionPoints }))
+    expect(controller.goalExpansions).toBe(1)
   })
 })

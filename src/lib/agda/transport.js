@@ -64,6 +64,11 @@ export class ALSMessageRouter {
     /** The running command is a Load: see handlers.js's Controller.
      *  @type {boolean} */
     this.replaceGoals = false
+    /** Where the checked part of a notebook ends, and the count of `?`
+     *  expansions: see handlers.js's Controller.
+     *  @type {number | undefined} */
+    this.checkedUpTo = undefined
+    this.goalExpansions = 0
     /** @type {(label: string, content: string) => void} */
     this.appendQueryResult = (_label, _content) => {}
     /**

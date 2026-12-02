@@ -2,7 +2,9 @@ import { Annotation, Prec, StateEffect, StateField, RangeSetBuilder, RangeSet } 
 import { EditorView, Decoration } from '@codemirror/view'
 import { getAgdaGoals } from '$lib/agda/goal-state'
 import { makeGoalMark } from '$lib/agda/goals'
-import { highlightState } from '$lib/agda/highlight'
+import { highlightHover, highlightState } from '$lib/agda/highlight'
+import { setHighlight } from '$lib/agda/effects'
+import { makeDecoInvertedEffects } from '$lib/codemirror/inverted'
 
 /** @import { ChangeSet, EditorState } from '@codemirror/state' */
 /** @import { DecorationSet } from '@codemirror/view' */
@@ -269,10 +271,30 @@ const cellHighlightOverlayField = StateField.define({
   provide: field => [
     EditorView.decorations.from(field, value => value.aspects),
     EditorView.outerDecorations.from(field, value => value.otherAspects),
+    // The undo history is the cell's, the highlighting the hidden document's:
+    // undoing a deletion carries the deleted text's highlighting as these
+    // effects, and translateCellHighlightToGlobal hands them on.
+    makeDecoInvertedEffects(field, value => value.aspects, decos => [setHighlight.of({ isToken: true, decos })]),
+    makeDecoInvertedEffects(field, value => value.otherAspects, decos => [setHighlight.of({ isToken: false, decos })]),
   ],
 })
 
+/**
+ * The highlighting an undo or redo in a cell brings back, for the hidden
+ * document.
+ * @param {number} cellContentFrom
+ * @param {readonly StateEffect<any>[]} effects the cell transaction's
+ * @returns {StateEffect<unknown>[]}
+ */
+export function translateCellHighlightToGlobal(cellContentFrom, effects) {
+  return effects.filter(effect => effect.is(setHighlight)).map(effect => setHighlight.of({
+    ...effect.value,
+    decos: effect.value.decos.map((/** @type {import('@codemirror/state').Range<Decoration>} */ { from, to, value }) =>
+      value.range(cellContentFrom + from, cellContentFrom + to)),
+  }))
+}
+
 /** @returns {import('@codemirror/state').Extension} */
 export function cellDecorationOverlays() {
-  return [cellGoalOverlayField, cellHighlightOverlayField]
+  return [cellGoalOverlayField, cellHighlightOverlayField, highlightHover(state => state.field(cellHighlightOverlayField))]
 }

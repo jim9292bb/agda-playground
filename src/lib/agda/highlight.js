@@ -3,7 +3,7 @@ import { EditorView, Decoration, hoverTooltip } from '@codemirror/view'
 import { mapUtf8Range } from '$lib/codemirror/offsets'
 import { makeDecoInvertedEffects } from '$lib/codemirror/inverted'
 import { upsertDeco } from '$lib/codemirror/range-utils'
-import { addGoals, addGoalsAfterChanges, setHighlight, clearHighlight, setGoals, setGoalsAfterChanges } from './effects'
+import { addGoals, addGoalsAfterChanges, setHighlight, clearHighlight, clearHighlightBefore, setGoals, setGoalsAfterChanges } from './effects'
 
 /** @import { Range } from '@codemirror/state' */
 /** @import { Tooltip } from '@codemirror/view' */
@@ -228,6 +228,15 @@ export const highlightState = StateField.define({
         } else {
           value = initialHighlightState
         }
+      } else if (e.is(clearHighlightBefore)) {
+        const { pos, onlyTokenBased } = e.value
+        value = {
+          ...value,
+          aspects: value.aspects.update({
+            filter: (from, _to, deco) => from >= pos || (onlyTokenBased && deco.spec.meta.tokenBased !== 'TokenBased'),
+          }),
+          otherAspects: onlyTokenBased ? value.otherAspects : value.otherAspects.update({ filter: from => from >= pos }),
+        }
       } else if (
         e.is(addGoals) ||
         e.is(addGoalsAfterChanges) ||
@@ -258,12 +267,20 @@ export const highlightState = StateField.define({
   },
 })
 
-/** @type {Parameters<typeof hoverTooltip>[0]} */
-function hoverTooltipProvider(view, pos, side) {
+/**
+ * @typedef {{ aspects: import('@codemirror/view').DecorationSet, otherAspects: import('@codemirror/view').DecorationSet }} HighlightLayers
+ */
+
+/**
+ * @param {HighlightLayers} hlstate
+ * @param {EditorView} view
+ * @param {number} pos
+ * @param {-1 | 1} side
+ */
+function highlightTooltips(hlstate, view, pos, side) {
   // a potential bug -- the offset property is dropped as long as tooltips being merged
   // are not referentally equal
   const offset = {x: 0, y: 4}
-  const hlstate = view.state.field(highlightState)
   /** @type {Tooltip[]} */
   const tooltips = []
   ;[hlstate.aspects, hlstate.otherAspects].forEach(slot => {
@@ -310,23 +327,31 @@ function hoverTooltipProvider(view, pos, side) {
   return tooltips
 }
 
-const agdaHoverInfoBox = hoverTooltip(hoverTooltipProvider, {
-  hideOnChange: true,
-})
-
-const markHoveredKeyword = EditorView.outerDecorations.from(agdaHoverInfoBox.active, tooltips => {
-  if (tooltips.length) {
-    // mark the most specific token
-    const from = Math.max(...tooltips.map(x => x.pos))
-    const to = Math.min(...tooltips.map(x => x.end ?? 1e9))
-    if (from < to) {
-      return Decoration.set([Decoration.mark({
-        class: 'cm-agda-marks hovered-keyword',
-      }).range(from, to)])
+/**
+ * Says on hover what a highlighted text is ("Function", "Termination
+ * problem"), with Agda's note if there is one.
+ * @param {(state: EditorState) => HighlightLayers} getLayers where the editor
+ *   keeps its highlighting (a notebook cell holds only its part of it)
+ */
+export function highlightHover(getLayers) {
+  const infoBox = hoverTooltip((view, pos, side) => highlightTooltips(getLayers(view.state), view, pos, side), {
+    hideOnChange: true,
+  })
+  const markHoveredKeyword = EditorView.outerDecorations.from(infoBox.active, tooltips => {
+    if (tooltips.length) {
+      // mark the most specific token
+      const from = Math.max(...tooltips.map(x => x.pos))
+      const to = Math.min(...tooltips.map(x => x.end ?? 1e9))
+      if (from < to) {
+        return Decoration.set([Decoration.mark({
+          class: 'cm-agda-marks hovered-keyword',
+        }).range(from, to)])
+      }
     }
-  }
-  return Decoration.none
-})
+    return Decoration.none
+  })
+  return [infoBox, Prec.low(markHoveredKeyword)]
+}
 
 // to freeze a clearing setHover effect for debugging
 // let setHoverEffectRef
@@ -349,7 +374,6 @@ const markHoveredKeyword = EditorView.outerDecorations.from(agdaHoverInfoBox.act
 export function agdaHighlight() {
   return [
     highlightState,
-    agdaHoverInfoBox,
-    Prec.low(markHoveredKeyword),
+    highlightHover(state => state.field(highlightState)),
   ]
 }

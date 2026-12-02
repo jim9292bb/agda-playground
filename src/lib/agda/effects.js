@@ -15,6 +15,14 @@ export const setHighlight = StateEffect.define({
  * true if intended to clean only tokenbased, all otherwise
  */
 export const clearHighlight = StateEffect.define()
+/**
+ * The same, for what starts before `pos`: a notebook command that had Agda
+ * check the cells up to its own again says nothing about the later ones.
+ * @type {StateEffectType<{ pos: number, onlyTokenBased: boolean }>}
+ */
+export const clearHighlightBefore = StateEffect.define({
+  map: (value, ch) => ({ ...value, pos: ch.mapPos(value.pos) }),
+})
 
 /** @type {StateEffectType<Range<Decoration>[]>} */
 export const addGoals = StateEffect.define({ map: mapRanges })
