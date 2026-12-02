@@ -306,9 +306,10 @@ function nameColumn(entries) {
    so the list keeps its spacing); the active one adds its accent bar,
    surface and shadow. */
 .goal-entry {
-  /* The room for "?0" or "Have" before a type; wider for longer numbers
+  /* The room for "?0" or "Have" before a type (in the widest system fonts,
+     such as DejaVu Sans, "Have" needs the half); wider for longer numbers
      (.goal-id: 12px text and its padding, then a gap). */
-  --label-width: max(5ch, var(--id-length) * 7.2px + 20px);
+  --label-width: max(5.5ch, var(--id-length) * 7.2px + 20px);
   border: 1px solid var(--quiet-neutral-stroke-softer);
   border-radius: 8px;
   font-family: JuliaMono, monospace;

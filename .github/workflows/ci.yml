@@ -102,9 +102,11 @@ jobs:
       if: steps.chrome-cache.outputs.cache-hit != 'true'
       run: agent-browser install
 
+    # GITHUB_ACTIONS makes svelte.config.js serve the app under GitHub Pages'
+    # /agda-playground; the tests open it at the root, as locally.
     - name: Start dev server
       run: |
-        npm run dev -- --host 0.0.0.0 --force &
+        env -u GITHUB_ACTIONS npm run dev -- --host 0.0.0.0 --force &
         echo "waiting for dev server..."
         for i in $(seq 1 60); do
           if curl -fsS http://127.0.0.1:8099/ >/dev/null 2>&1; then

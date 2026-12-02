@@ -10,6 +10,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASE_URL="${APP_URL:-http://127.0.0.1:8099/}"
 BASE_URL="${BASE_URL%/}"
+BASE_URL="${BASE_URL%/literate}"
 # shellcheck source=scripts/browser-literate-common.sh
 source "$SCRIPT_DIR/browser-literate-common.sh"
 
