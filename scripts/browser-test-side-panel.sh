@@ -53,6 +53,26 @@ assert_active_goal_contains "n : N" "the active goal is expanded to its context"
 [[ "$(js "document.querySelector('.goal-entry.active .goal-row')?.getAttribute('aria-expanded')")" == '"true"' ]] || fail "active goal row isn't aria-expanded"
 echo "PASS: goals list shows ?n : type and expands the active goal"
 
+# Every goal is framed; the active one still stands out (accent bar).
+set_editor_fixture "test-fixtures/agda/give-subst-lambda.agda" "{!   !}" 2 >/dev/null
+load_agda >/dev/null
+ab wait 1500 >/dev/null
+frames="$(js "JSON.stringify(Array.from(document.querySelectorAll('.goals-section .goal-entry')).map(e => ({
+  active: e.classList.contains('active'),
+  border: getComputedStyle(e).borderTopColor,
+  width: getComputedStyle(e).borderTopWidth,
+  shadow: getComputedStyle(e).boxShadow !== 'none',
+})))")"
+node -e '
+  const f = JSON.parse(JSON.parse(process.argv[1]))
+  const bad = []
+  if (f.length !== 2) bad.push("expected two goals")
+  if (f.some(e => e.border === "rgba(0, 0, 0, 0)" || e.width !== "1px")) bad.push("a goal has no visible frame")
+  if (f.filter(e => e.active).length !== 1 || f.some(e => e.shadow !== e.active)) bad.push("the active goal does not stand out")
+  if (bad.length) { console.error("FAIL: " + bad.join("; ") + ": " + JSON.stringify(f)); process.exit(1) }
+' "$frames"
+echo "PASS: every goal is framed and the active one stands out"
+
 # ── Goals / Messages divider: keyboard, remembered ──────────────────────────
 divider='.agda-side-split [role=separator]'
 before="$(js "document.querySelector('$divider').getAttribute('aria-valuenow')")"

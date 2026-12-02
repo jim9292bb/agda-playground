@@ -207,8 +207,11 @@ function agdaInputAction(el) {
   padding: 4px 4px;
 }
 
+/* Every goal has a light frame (the border was always there, transparent,
+   so the list keeps its spacing); the active one adds its accent bar,
+   surface and shadow. */
 .goal-entry {
-  border: 1px solid transparent;
+  border: 1px solid var(--quiet-neutral-stroke-softer);
   border-radius: 8px;
   font-family: JuliaMono, monospace;
   font-size: 13px;
