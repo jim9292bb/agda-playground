@@ -15,6 +15,9 @@ source "$SCRIPT_DIR/browser-common.sh"
 #    (UTF-8 bytes counted instead of code points).
 # 5. Cards were named "Jump to <location>", hiding the message from screen
 #    readers.
+# 6. The panel's height was shared out among a lone card's rows (a tall card
+#    with wide gaps), under a redundant "Diagnostics" heading, flush with the
+#    panel's edges.
 
 # JSON list of {text, name, clickable} for the Errors tab's cards.
 cards() {
@@ -43,6 +46,26 @@ start_als
 set_editor_fixture test-fixtures/agda/constraints-solve.agda >/dev/null
 load_agda
 expect_cards "an error without a location is listed" "Failed to solve the following constraints"
+layout="$(ab eval "(() => {
+  const panel = document.querySelector('.diagnostics-panel')
+  const card = document.querySelector('.diagnostic-card')
+  const rows = Array.from(card.children)
+  const content = rows.at(-1).getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top
+  const p = panel.getBoundingClientRect(), c = card.getBoundingClientRect()
+  return JSON.stringify({
+    heading: /diagnostics/i.test(panel.firstElementChild?.textContent ?? '') && !panel.firstElementChild.classList.contains('diagnostics-list'),
+    extra: Math.round(c.height - content), top: Math.round(c.top - p.top), left: Math.round(c.left - p.left),
+  })
+})()")"
+node -e '
+  const l = JSON.parse(JSON.parse(process.argv[1]))
+  const bad = []
+  if (l.heading) bad.push("a Diagnostics heading repeats the tab name")
+  if (l.extra > 40) bad.push("the card is " + l.extra + "px taller than its text")
+  if (l.top > 16 || l.top < 4 || l.left < 4) bad.push("the card is not inset at the top-left: " + JSON.stringify(l))
+  if (bad.length) { console.error("FAIL: " + bad.join("; ")); process.exit(1) }
+' "$layout"
+echo "PASS: a lone card fits its text, inset at the top of the tab"
 
 set_editor_fixture test-fixtures/agda/warning-only.agda >/dev/null
 load_agda

@@ -54,7 +54,6 @@ function clickableLocation(diagnostic) {
 </script>
 
 <section class="diagnostics-panel" aria-label="Agda diagnostics">
-  <header class="diagnostics-panel-title">Diagnostics</header>
   {#if diagnostics.length}
     <div class="diagnostics-list">
         {#each diagnostics as diagnostic, index (`${index}:${diagnostic.filepath}:${diagnostic.line}:${diagnostic.column}:${diagnostic.message}`)}
@@ -103,24 +102,22 @@ function clickableLocation(diagnostic) {
 </section>
 
 <style>
+/* Inside the Errors tab, which already names the list: cards sit at the
+   top with the Log's margins; the panel's height is not shared out among
+   the cards and their rows. */
 .diagnostics-panel {
   display: grid;
-  gap: 8px;
+  align-content: start;
   width: 100%;
   min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 12px;
   overflow: auto;
-}
-
-.diagnostics-panel-title {
-  color: var(--app-text);
-  font-size: .78rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-  text-transform: uppercase;
 }
 
 .diagnostics-list {
   display: grid;
+  align-content: start;
   gap: 8px;
 }
 
@@ -131,6 +128,7 @@ function clickableLocation(diagnostic) {
 
 .diagnostic-card {
   display: grid;
+  align-content: start;
   gap: 6px;
   width: 100%;
   padding: 8px;
