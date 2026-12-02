@@ -1,4 +1,6 @@
 <script>
+import { MenuButton } from '$lib/menu-button.svelte'
+
 /** @type {{
  * examples: { id: string, label: string, description?: string }[],
  * selectedExampleId: string,
@@ -6,7 +8,7 @@
  * }} */
 let { examples, selectedExampleId, onSelect } = $props()
 
-let examplesMenuOpen = $state(false)
+const menu = new MenuButton()
 
 // The button names the example currently in the editor, like a file name;
 // once the source is edited away from every example it falls back to "Examples".
@@ -17,17 +19,20 @@ const selectedLabel = $derived(examples.find(e => e.id === selectedExampleId)?.l
   <button
     type="button"
     class="header-examples-btn"
-    aria-expanded={examplesMenuOpen}
+    aria-haspopup="menu"
+    aria-expanded={menu.open}
     aria-label={selectedLabel ? `Examples (current: ${selectedLabel})` : 'Examples'}
-    onclick={() => { examplesMenuOpen = !examplesMenuOpen }}>
+    bind:this={menu.button}
+    onkeydown={menu.onButtonKeydown}
+    onclick={menu.toggle}>
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5z"></path><path d="M14 3v5h5"></path></svg>
     <span class="header-examples-label">{selectedLabel ?? 'Examples'}</span>
-    <svg class="header-dropdown-arrow" class:open={examplesMenuOpen} viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+    <svg class="header-dropdown-arrow" class:open={menu.open} viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
       <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
     </svg>
   </button>
-  {#if examplesMenuOpen}
-    <div class="header-examples-menu" role="menu">
+  {#if menu.open}
+    <div class="header-examples-menu" role="menu" aria-label="Examples" tabindex="-1" bind:this={menu.menu} onkeydown={menu.onMenuKeydown}>
       {#each examples as example (example.id)}
         <button
           type="button"
@@ -35,12 +40,13 @@ const selectedLabel = $derived(examples.find(e => e.id === selectedExampleId)?.l
           class:active={example.id === selectedExampleId}
           role="menuitem"
           title={example.description}
-          onclick={() => { onSelect(example.id); examplesMenuOpen = false }}>
+          tabindex="-1"
+          onclick={() => { menu.close(); onSelect(example.id) }}>
           {example.label}
         </button>
       {/each}
     </div>
-    <div class="header-menu-backdrop" role="presentation" onclick={() => { examplesMenuOpen = false }}></div>
+    <div class="header-menu-backdrop" role="presentation" onclick={() => menu.close()}></div>
   {/if}
 </div>
 
@@ -123,6 +129,11 @@ const selectedLabel = $derived(examples.find(e => e.id === selectedExampleId)?.l
   border: none;
   color: inherit;
   cursor: pointer;
+}
+
+.header-examples-item:focus-visible {
+  outline: 2px solid var(--quiet-primary-text);
+  outline-offset: -2px;
 }
 
 .header-examples-item:hover {

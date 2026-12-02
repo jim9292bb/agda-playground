@@ -1,4 +1,6 @@
 <script>
+import { MenuButton } from '$lib/menu-button.svelte'
+
 /** @typedef {{ part: string, id: string, title: string, source: string }} PlfaChapter */
 
 /** @type {{
@@ -11,7 +13,7 @@ let { chapters, selectedChapterId, onSelect, onReset } = $props()
 
 const selectedChapter = $derived(chapters.find(c => c.id === selectedChapterId))
 
-let menuOpen = $state(false)
+const menu = new MenuButton()
 
 /** @type {Record<string, string>} */
 const partLabels = { part1: 'Part 1: Logical Foundations', part2: 'Part 2: Programming Language Foundations', part3: 'Part 3: Denotational Semantics' }
@@ -30,21 +32,25 @@ const groups = $derived(
   <button
     type="button"
     class="header-examples-btn"
-    aria-expanded={menuOpen}
-    onclick={() => { menuOpen = !menuOpen }}>
+    aria-haspopup="menu"
+    aria-expanded={menu.open}
+    bind:this={menu.button}
+    onkeydown={menu.onButtonKeydown}
+    onclick={menu.toggle}>
     Chapters
-    <svg class="header-dropdown-arrow" class:open={menuOpen} viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+    <svg class="header-dropdown-arrow" class:open={menu.open} viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
       <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
     </svg>
   </button>
-  {#if menuOpen}
-    <div class="header-examples-menu" role="menu">
+  {#if menu.open}
+    <div class="header-examples-menu" role="menu" aria-label="Chapters" tabindex="-1" bind:this={menu.menu} onkeydown={menu.onMenuKeydown}>
       {#if selectedChapter && onReset}
         <button
           type="button"
           class="header-examples-item"
           role="menuitem"
-          onclick={() => { menuOpen = false; onReset(selectedChapter) }}>
+          tabindex="-1"
+          onclick={() => { menu.close(); onReset(selectedChapter) }}>
           Reset “{selectedChapter.title}” to the original
         </button>
       {/if}
@@ -56,13 +62,14 @@ const groups = $derived(
             class="header-examples-item"
             class:active={chapter.id === selectedChapterId}
             role="menuitem"
-            onclick={() => { onSelect(chapter); menuOpen = false }}>
+            tabindex="-1"
+            onclick={() => { menu.close(); onSelect(chapter) }}>
             {chapter.title}
           </button>
         {/each}
       {/each}
     </div>
-    <div class="header-menu-backdrop" role="presentation" onclick={() => { menuOpen = false }}></div>
+    <div class="header-menu-backdrop" role="presentation" onclick={() => menu.close()}></div>
   {/if}
 </div>
 
@@ -144,6 +151,11 @@ const groups = $derived(
   border: none;
   color: inherit;
   cursor: pointer;
+}
+
+.header-examples-item:focus-visible {
+  outline: 2px solid var(--quiet-primary-text);
+  outline-offset: -2px;
 }
 
 .header-examples-item:hover {

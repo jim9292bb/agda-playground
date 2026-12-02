@@ -81,9 +81,7 @@ import { CommandInputState } from '$lib/agda/command-input-state.svelte'
 
 import { clearGoals, clearRunningInfo, emitRunningInfo } from '$lib/agda/effects'
 import { triggerPrefetch } from '$lib/agda/prefetch'
-import MarkdownIt from 'markdown-it'
-import texmath from 'markdown-it-texmath'
-import katex from 'katex'
+import { renderNotebookMarkdown } from '$lib/notebook-markdown'
 import 'katex/dist/katex.min.css'
 
 // The whole N-EditorView notebook app, shared by /literate and /plfa. Only
@@ -127,12 +125,6 @@ const initialConfig = untrack(() => ({
   defaultSource,
   initialProfileLabel,
 }))
-
-const markdownRenderer = new MarkdownIt().use(texmath, {
-  engine: katex,
-  delimiters: 'dollars',
-  katexOptions: { throwOnError: false },
-})
 
 const driveLockSab = new SharedArrayBuffer(4)
 const driveStdinSab = SPSC.allocateArrayBuffer(4096)
@@ -1076,21 +1068,53 @@ function replaceScratchpadSource(source, what) {
  */
 export function loadSource(source, what = 'Example') {
   replaceScratchpadSource(source, what)
+  scrollerEl?.scrollTo({ top: 0 })
+}
+
+/** Where the reader is in the notebook, to hand back to `openScopedSource`. */
+export function scrollPosition() {
+  return scrollerEl?.scrollTop ?? 0
+}
+
+/**
+ * Scrolls to a heading by its anchor (notebook-markdown.js).
+ * @param {string} anchor
+ */
+export async function scrollToAnchor(anchor) {
+  const find = () => scrollerEl?.querySelector(`[data-anchor="${CSS.escape(anchor)}"]`)
+  await tick()
+  find()?.scrollIntoView({ block: 'start' })
+  // The cells above get their real heights once the browser has drawn them.
+  requestAnimationFrame(() => requestAnimationFrame(() => find()?.scrollIntoView({ block: 'start' })))
+}
+
+/** A second click on a link to the anchor the URL already names changes no
+ *  URL, so nothing else would go there again. @param {MouseEvent} event */
+function followAnchorAgain(event) {
+  const link = event.target instanceof Element ? event.target.closest('a') : null
+  if (link?.hash && link.href === window.location.href) void scrollToAnchor(decodeURIComponent(link.hash.slice(1)))
 }
 
 /**
  * Opens one of several saved documents (a PLFA chapter): saves the current
  * one, then shows the copy saved under `scope`, or `source` when there is
- * none or `fresh` is set.
+ * none or `fresh` is set. It opens at its start, at `anchor`, or where the
+ * reader left it (`scrollTop`).
  * @param {string} scope
  * @param {string} source
- * @param {{ what?: string, fresh?: boolean }} [options]
+ * @param {{ what?: string, fresh?: boolean, anchor?: string, scrollTop?: number }} [options]
  */
-export function openScopedSource(scope, source, { what = 'Chapter', fresh = false } = {}) {
+export function openScopedSource(scope, source, { what = 'Chapter', fresh = false, anchor = '', scrollTop = 0 } = {}) {
   agdaController.docStorage.flush()
   agdaController.docStorageScope = scope
   const saved = agdaController.docStorage.load(source)
   replaceScratchpadSource(fresh ? source : saved, what)
+  if (anchor) {
+    void scrollToAnchor(anchor)
+  } else {
+    scrollerEl?.scrollTo({ top: 0 })
+    if (scrollTop) void tick().then(() => requestAnimationFrame(() => scrollerEl?.scrollTo({ top: scrollTop })))
+  }
 }
 
 function openSettingsPanel() {
@@ -1136,6 +1160,7 @@ function openAgdaFile(event) {
     agdaController.docStorage.flush()
     agdaController.docStorageScope = null
     replaceScratchpadSource(text, 'File')
+    scrollerEl?.scrollTo({ top: 0 })
     if (renamedFrom) textboxContent += moduleRenamedMessage(renamedFrom, 'source.lagda.md')
     onSourceReplaced?.()
   }
@@ -1201,6 +1226,8 @@ async function loadAgdaFile() {
 }
 
 let textboxContent = $state('')
+/** @type {HTMLElement | undefined} */
+let scrollerEl = $state()
 let panelGoalInfos = $state(/** @type {{id: number | string, range?: string, type?: string, context?: import('$lib/agda/effects').GoalContextSection[]}[]} */([]))
 let activeGoalId = $state(/** @type {number | string | null} */(null))
 let activeGoalDetailRequestKey = $state('')
@@ -1350,8 +1377,8 @@ $effect(() => {
     actions={editorActions}
     compact={isMobile} />
   <section class="editor-pane">
-    <div class="editor-wrap">
-      <div class="literate-cells" onclick={(e) => { if (e.target === e.currentTarget) activeCellId = null }}>
+    <div class="editor-wrap" bind:this={scrollerEl}>
+      <div class="literate-cells" onclick={(e) => { if (e.target === e.currentTarget) activeCellId = null; followAnchorAgain(e) }}>
         {#each cells as cell (cell.id)}
           <div
             class="literate-cell"
@@ -1379,7 +1406,7 @@ $effect(() => {
                      already documented in the original single-buffer implementation
                      (markdown-preview.js, now removed); unchanged here. -->
                 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                <div class="literate-markdown-content">{@html markdownRenderer.render(cell.text || '_empty block_')}</div>
+                <div class="literate-markdown-content">{@html renderNotebookMarkdown(cell.text)}</div>
                 <button type="button" class="literate-markdown-edit-btn" aria-label="Edit this text block" onclick={() => enterMarkdownEditMode(cell.id)}>Edit</button>
               </div>
             {:else}

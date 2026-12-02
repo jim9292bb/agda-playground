@@ -49,10 +49,12 @@ const LS_LAST_CHAPTER_KEY = 'agda-playground-plfa.last-chapter.v1'
 let routerReady = false
 
 /** Put the open chapter in the URL (?chapter=), once SvelteKit's router can
- *  take a replaceState: the first chapter is picked during mount, before it. */
+ *  take a replaceState: the first chapter is picked during mount, before it.
+ *  An anchor belongs to the chapter it was given with. */
 function syncChapterUrl() {
   if (!routerReady) return
   const url = new URL(window.location.href)
+  if (url.searchParams.get('chapter') !== selectedChapterId) url.hash = ''
   if (selectedChapterId) url.searchParams.set('chapter', selectedChapterId)
   else url.searchParams.delete('chapter')
   if (url.href !== window.location.href) replaceState(url, {})
@@ -60,13 +62,15 @@ function syncChapterUrl() {
 
 afterNavigate(navigation => {
   routerReady = true
-  // A cross-chapter link in a chapter's text (?chapter=Naturals) navigates
-  // within this page: open the chapter it names.
-  if (navigation.type === 'link') {
+  // A cross-chapter link in a chapter's text (?chapter=Naturals#plus)
+  // navigates within this page: open the chapter it names, there. Back and
+  // forward return to where the reader was in the chapter.
+  if (navigation.type === 'link' || navigation.type === 'popstate') {
     const id = new URL(window.location.href).searchParams.get('chapter')
     const chapter = plfaChapters.find(c => c.id === id)
     if (chapter && chapter.id !== selectedChapterId) {
-      selectPlfaChapter(chapter)
+      const left = navigation.type === 'popstate' ? scrollPositions[chapter.id] : undefined
+      selectPlfaChapter(chapter, left === undefined ? { anchor: urlAnchor() } : { scrollTop: left })
       return
     }
   }
@@ -84,10 +88,28 @@ function rememberChapter(id) {
   syncChapterUrl()
 }
 
-/** @param {PlfaChapter} chapter */
-function selectPlfaChapter(chapter) {
+/** How far down each chapter was when the reader left it.
+ *  @type {Record<string, number>} */
+const scrollPositions = {}
+
+function urlAnchor() {
+  return decodeURIComponent(window.location.hash.slice(1))
+}
+
+/** An anchor in the chapter that is already open. */
+function onHashChange() {
+  const anchor = urlAnchor()
+  if (anchor) void notebook?.scrollToAnchor(anchor)
+}
+
+/**
+ * @param {PlfaChapter} chapter
+ * @param {{ anchor?: string, scrollTop?: number }} [place]
+ */
+function selectPlfaChapter(chapter, place = {}) {
+  if (selectedChapterId) scrollPositions[selectedChapterId] = notebook?.scrollPosition() ?? 0
   selectedChapterId = chapter.id
-  notebook?.openScopedSource(chapter.id, chapter.source)
+  notebook?.openScopedSource(chapter.id, chapter.source, place)
   rememberChapter(chapter.id)
 }
 
@@ -108,6 +130,7 @@ function resetPlfaChapter(chapter) {
 // this runs.
 onMount(() => {
   let chapterId = new URL(window.location.href).searchParams.get('chapter')
+  const anchor = chapterId ? urlAnchor() : ''
   if (!chapterId) {
     try {
       chapterId = localStorage.getItem(LS_LAST_CHAPTER_KEY)
@@ -116,9 +139,11 @@ onMount(() => {
     }
   }
   const chapter = plfaChapters.find(c => c.id === chapterId)
-  if (chapter) selectPlfaChapter(chapter)
+  if (chapter) selectPlfaChapter(chapter, { anchor })
 })
 </script>
+
+<svelte:window onhashchange={onHashChange} />
 
 <NotebookPage
   bind:this={notebook}
@@ -130,6 +155,6 @@ onMount(() => {
   {defaultSource}
   onSourceReplaced={() => { selectedChapterId = null; rememberChapter(null) }}>
   {#snippet picker()}
-    <PlfaChapterPicker chapters={plfaChapters} {selectedChapterId} onSelect={selectPlfaChapter} onReset={resetPlfaChapter} />
+    <PlfaChapterPicker chapters={plfaChapters} {selectedChapterId} onSelect={chapter => selectPlfaChapter(chapter)} onReset={resetPlfaChapter} />
   {/snippet}
 </NotebookPage>
