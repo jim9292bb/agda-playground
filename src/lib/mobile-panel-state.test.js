@@ -10,6 +10,7 @@ function fakeWindow() {
     innerHeight: 844,
     visualViewport: {
       height: 844,
+      scale: 1,
       /** @param {string} _type @param {() => void} fn */
       addEventListener: (_type, fn) => { onResize = fn },
       removeEventListener: () => { onResize = undefined },
@@ -29,8 +30,13 @@ function fakeWindow() {
 
 describe('isKeyboardOpen', () => {
   it('needs the visual viewport to be well short of the window', () => {
-    expect(isKeyboardOpen(844, 500)).toBe(true)
-    expect(isKeyboardOpen(844, 800)).toBe(false)
+    expect(isKeyboardOpen(844, { height: 500, scale: 1 })).toBe(true)
+    expect(isKeyboardOpen(844, { height: 800, scale: 1 })).toBe(false)
+  })
+
+  it('does not take a pinch zoom for a keyboard, but sees one while zoomed in', () => {
+    expect(isKeyboardOpen(844, { height: 422, scale: 2 })).toBe(false)
+    expect(isKeyboardOpen(844, { height: 250, scale: 2 })).toBe(true)
   })
 })
 

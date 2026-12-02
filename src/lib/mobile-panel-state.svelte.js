@@ -10,12 +10,13 @@
 /**
  * Whether an on-screen keyboard is taking up the bottom of the window: the
  * visual viewport (what's left above the keyboard) is much shorter than the
- * layout viewport.
+ * layout viewport. Zooming in with two fingers makes it shorter too, by the
+ * zoom's scale, which is no keyboard.
  * @param {number} innerHeight window.innerHeight
- * @param {number} visualHeight visualViewport.height
+ * @param {{ height: number, scale: number }} viewport window.visualViewport
  */
-export function isKeyboardOpen(innerHeight, visualHeight) {
-  return innerHeight - visualHeight > 150
+export function isKeyboardOpen(innerHeight, { height, scale }) {
+  return innerHeight - height * scale > 150
 }
 
 export class MobilePanelState {
@@ -57,7 +58,7 @@ export class MobilePanelState {
     const viewport = win.visualViewport
     if (!viewport) return () => {}
     const update = () => {
-      const open = isKeyboardOpen(win.innerHeight, viewport.height)
+      const open = isKeyboardOpen(win.innerHeight, viewport)
       if (open === this.keyboardOpen) return
       this.keyboardOpen = open
       const typingInPanel = Boolean(win.document.activeElement?.closest('.agda-side-panel'))

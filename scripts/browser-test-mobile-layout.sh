@@ -7,8 +7,9 @@ set -euo pipefail
 # a Goals / Messages switch and a chevron that collapses the panel to a
 # one-line summary of the current goal. A command asking for input opens
 # the panel on Goals with its prompt focused; a result switches to Messages.
-# (Collapsing on its own while the on-screen keyboard is up needs a real
-# keyboard; MobilePanelState's logic is unit-tested instead.)
+# The panel collapses on its own while the on-screen keyboard is up. Desktop
+# Chrome has none, so this fakes what one does to the visual viewport; that a
+# phone's keyboard really does that needs a phone.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/browser-common.sh
@@ -115,5 +116,37 @@ wait_for_log_contains "Search about finished." 30000
 ab wait 300 >/dev/null
 [[ "$(shown_panel)" == "Messages" ]] || fail "a query result didn't switch the panel to Messages (on: $(shown_panel))"
 echo "PASS: prompts open Goals, results switch to Messages"
+
+# ── The on-screen keyboard ───────────────────────────────────────────────────
+collapsed="document.querySelector('.mobile-split.collapsed')"
+# keyboard <height of the visual viewport>, or nothing to put it away.
+keyboard() {
+  ab eval "(() => {
+    if ('$1') Object.defineProperty(visualViewport, 'height', { configurable: true, value: Number('$1') })
+    else delete visualViewport.height
+    visualViewport.dispatchEvent(new Event('resize'))
+    return true
+  })()" >/dev/null
+}
+ab eval "(() => { document.querySelector('.cm-content').cmTile.view.focus(); return true })()" >/dev/null
+wait_until "the panel is open" "!$collapsed" 5000
+keyboard 500
+wait_until "the keyboard collapses the panel" "$collapsed" 5000
+keyboard ""
+wait_until "the panel is back without the keyboard" "!$collapsed" 5000
+press_agda_chord "z" "KeyZ" >/dev/null
+wait_until "the prompt has the focus" "document.activeElement?.id === 'command-input'" 10000
+keyboard 500
+ab wait 500 >/dev/null
+[[ "$(js "Boolean($collapsed)")" == "false" ]] || fail "the keyboard for a prompt collapsed the panel the prompt is in"
+keyboard ""
+ab press Escape >/dev/null
+echo "PASS: the keyboard collapses the panel, except when typing in it"
+
+zoomed="$(node "$SCRIPT_DIR/pinch-page.mjs" "$(ab get cdp-url | tail -n 1)" "$(node -e 'process.stdout.write(new URL(process.argv[1]).origin)' "$APP_URL")")"
+node -e '
+  const { scale, collapsed } = JSON.parse(process.argv[1])
+  process.exit(scale > 1.5 && !collapsed ? 0 : 1)' "$zoomed" || fail "zooming in with two fingers: $zoomed"
+echo "PASS: zooming in with two fingers leaves the panel open"
 
 echo "PASS: mobile-layout"
