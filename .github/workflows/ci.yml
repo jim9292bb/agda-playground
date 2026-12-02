@@ -33,9 +33,24 @@ jobs:
       run: npm run test
 
   browser-regression:
-    name: Browser regression (core-commands)
+    name: Browser tests (${{ matrix.group }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    strategy:
+      # One group failing says nothing about the others: let them finish.
+      fail-fast: false
+      matrix:
+        # Each group is the `test:browser:ci-<group>` script in package.json.
+        include:
+        - group: playground
+        - group: notebook
+        - group: plfa
+          # Only /plfa's tests need PLFA and its ~285MB .agdai cache.
+          configure-args: --with-plfa
+    env:
+      # The version the tests are written against. It also selects the cached
+      # Chrome below, so raising it fetches the then-current Chrome too.
+      AGENT_BROWSER_VERSION: 0.43.0
 
     steps:
     - uses: actions/checkout@v4
@@ -50,13 +65,13 @@ jobs:
       run: npm ci
 
     - name: Auto-configure assets
-      run: npm run auto-configure
+      run: npm run auto-configure -- ${{ matrix.configure-args }}
 
     - name: Prepare static assets
       run: npm run setup
 
     - name: Install agent-browser
-      run: npm install -g agent-browser@0.27.0
+      run: npm install -g agent-browser@$AGENT_BROWSER_VERSION
 
     # Skip `agent-browser install --with-deps`: it pulls in fonts-noto-cjk,
     # fonts-noto-color-emoji, and fonts-freefont-ttf, which are unnecessary
@@ -81,7 +96,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ~/.agent-browser/browsers
-        key: agent-browser-chrome-${{ runner.os }}-0.27.0
+        key: agent-browser-chrome-${{ runner.os }}-${{ env.AGENT_BROWSER_VERSION }}
 
     - name: Install Chrome
       if: steps.chrome-cache.outputs.cache-hit != 'true'
@@ -101,5 +116,13 @@ jobs:
         echo "dev server did not become ready in time" >&2
         exit 1
 
-    - name: Run browser regression
-      run: npm run test:browser:core-commands
+    - name: Run browser tests
+      run: npm run test:browser:ci-${{ matrix.group }}
+
+    - name: Keep logs and screenshots of a failure
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: browser-tests-${{ matrix.group }}
+        path: test-results/browser/
+        if-no-files-found: ignore

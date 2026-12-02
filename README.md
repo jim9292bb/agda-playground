@@ -106,6 +106,7 @@ Then in another terminal:
 npm run test:browser                    # full suite
 npm run test:browser:notebook           # /literate and /plfa only (also part of the full suite)
 npm run test:browser:core-commands      # targeted
+npm run test:browser:ci-playground      # what CI runs, with ci-notebook and ci-plfa
 ```
 
 See `package.json` for the full list of targeted `test:browser:*` scripts.

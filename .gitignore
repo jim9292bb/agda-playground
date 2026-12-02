@@ -4,6 +4,9 @@ node_modules
 /build
 /.svelte-kit
 
+# Browser test logs and screenshots (scripts/run-browser-tests.sh)
+/test-results/
+
 # env
 .env
 .env.*
