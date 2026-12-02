@@ -26,6 +26,35 @@ assert_log_contains "Search about finished." "Search about response"
 assert_log_contains "Module contents finished." "Module contents response"
 assert_log_contains "Why in scope finished." "Why in scope response"
 
+# The Log tab: one group per command (from its "..." line to its result),
+# a rule between groups, inset like the other tabs.
+log_groups="$(ab eval "(async () => {
+  Array.from(document.querySelectorAll('.messages-tab')).find(b => b.textContent.trim().startsWith('Log')).click()
+  await new Promise(requestAnimationFrame)
+  const log = document.querySelector('.messages-log')
+  const groups = Array.from(log.querySelectorAll('.messages-log-group'))
+  return JSON.stringify({
+    groups: groups.map(g => Array.from(g.querySelectorAll('.messages-log-entry')).map(e => e.textContent)),
+    rules: groups.map(g => getComputedStyle(g).borderTopStyle),
+    left: Math.round(groups[0].getBoundingClientRect().left - log.getBoundingClientRect().left),
+  })
+})()")"
+node -e '
+  const l = JSON.parse(JSON.parse(process.argv[1]))
+  const starts = l.groups.map(g => g[0])
+  const want = ["Search about...", "Module contents...", "Why in scope..."]
+  const bad = []
+  if (!/^Loading .*\.\.\.$/.test(starts[0] ?? "") || l.groups[0].at(-1) !== "Load finished.") bad.push("the Load is not one group")
+  for (const w of want) {
+    const g = l.groups.find(g => g[0] === w)
+    if (!g || !/ finished\.$/.test(g.at(-1))) bad.push(w + " is not a group ending in its result")
+  }
+  if (l.rules[0] !== "none" || l.rules.slice(1).some(r => r !== "solid")) bad.push("rules are not between groups: " + l.rules)
+  if (l.left < 8) bad.push("the log is not inset: " + l.left)
+  if (bad.length) { console.error("FAIL: " + bad.join("; ") + ": " + JSON.stringify(l)); process.exit(1) }
+' "$log_groups"
+echo "PASS: Log groups each command's lines, with a rule between commands"
+
 # The Queries tab: one card per result at the top, inset like the Errors
 # tab, no heading repeating the tab's name, and Clear on the tabs row.
 layout="$(ab eval "(async () => {

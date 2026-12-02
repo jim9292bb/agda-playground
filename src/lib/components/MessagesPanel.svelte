@@ -2,6 +2,7 @@
 import { untrack } from 'svelte'
 import QueriesPanel from './QueriesPanel.svelte'
 import DiagnosticsPanel from './DiagnosticsPanel.svelte'
+import { groupLogLines } from '$lib/agda/log-groups.js'
 
 /** @type {{
  * agdaController: import('$lib/controller.svelte').AgdaController,
@@ -31,7 +32,7 @@ function diagnosticPrefix(d) {
   return `${own ?? `${d.filepath}:${d.line}:${d.column}`}: `
 }
 
-let logEntries = $derived(textboxContent.trimEnd().split(/\n+/).filter(Boolean))
+let logGroups = $derived(groupLogLines(textboxContent))
 
 const tabs = $derived([
   { id: /** @type {const} */ ('log'), label: 'Log', count: 0 },
@@ -137,9 +138,15 @@ $effect(() => {
   <div class="messages-body">
     {#if selectedMessageTab === 'log'}
       <div bind:this={textbox} class="messages-log" aria-label="Agda log" role="log">
-        {#if logEntries.length}
-          {#each logEntries as entry, i (i)}
-            <pre class="messages-log-entry">{entry}</pre>
+        {#if logGroups.length}
+          <!-- One group per command, from its "<label>..." line to its
+               result; a rule separates the groups. -->
+          {#each logGroups as group, g (g)}
+            <div class="messages-log-group">
+              {#each group as entry, i (i)}
+                <pre class="messages-log-entry">{entry}</pre>
+              {/each}
+            </div>
           {/each}
         {:else}
           <div class="messages-log-empty">No messages yet.</div>
@@ -293,17 +300,27 @@ $effect(() => {
   min-height: 0;
 }
 
+/* The Errors and Queries tabs' margins. */
 .messages-log {
   flex: 1 1;
   min-height: 0;
   width: 100%;
+  box-sizing: border-box;
   overflow: auto;
-  padding: 4px 0;
+  padding: 2px 12px;
+}
+
+.messages-log-group {
+  padding: 6px 0;
+}
+
+.messages-log-group + .messages-log-group {
+  border-top: 1px solid var(--app-border);
 }
 
 .messages-log-entry {
   margin: 0;
-  padding: 4px 14px;
+  padding: 1px 0;
   color: var(--app-text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -313,7 +330,7 @@ $effect(() => {
 }
 
 .messages-log-empty {
-  padding: 8px 14px;
+  padding: 6px 0;
   color: var(--app-text-muted);
   font-size: .68rem;
 }
