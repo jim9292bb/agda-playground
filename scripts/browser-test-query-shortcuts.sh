@@ -26,4 +26,41 @@ assert_log_contains "Search about finished." "Search about response"
 assert_log_contains "Module contents finished." "Module contents response"
 assert_log_contains "Why in scope finished." "Why in scope response"
 
+# The Queries tab: one card per result at the top, inset like the Errors
+# tab, no heading repeating the tab's name, and Clear on the tabs row.
+layout="$(ab eval "(async () => {
+  Array.from(document.querySelectorAll('.messages-tab')).find(b => b.textContent.trim().startsWith('Queries')).click()
+  await new Promise(requestAnimationFrame)
+  const panel = document.querySelector('.queries-panel')
+  const cards = Array.from(panel.querySelectorAll('.query-result'))
+  const first = cards[0]
+  const rows = Array.from(first.children)
+  const content = rows.at(-1).getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top
+  const p = panel.getBoundingClientRect(), c = first.getBoundingClientRect()
+  const clear = document.querySelector('.messages-tabs-row .messages-clear')
+  return JSON.stringify({
+    cards: cards.length,
+    heading: !!panel.querySelector('header'),
+    extra: Math.round(c.height - content), top: Math.round(c.top - p.top), left: Math.round(c.left - p.left),
+    clearBeforeCopy: !!clear && clear.nextElementSibling?.classList.contains('messages-copy'),
+  })
+})()")"
+node -e '
+  const l = JSON.parse(JSON.parse(process.argv[1]))
+  const bad = []
+  if (l.cards !== 3) bad.push("expected 3 result cards")
+  if (l.heading) bad.push("a heading repeats the tab name")
+  if (l.extra > 40) bad.push("a card is " + l.extra + "px taller than its text")
+  if (l.top > 16 || l.top < 4 || l.left < 4) bad.push("the cards are not inset at the top-left")
+  if (!l.clearBeforeCopy) bad.push("Clear is not on the tabs row, before the copy button")
+  if (bad.length) { console.error("FAIL: " + bad.join("; ") + ": " + JSON.stringify(l)); process.exit(1) }
+' "$layout"
+cleared="$(ab eval "(async () => {
+  document.querySelector('.messages-clear').click()
+  await new Promise(requestAnimationFrame)
+  return JSON.stringify({ cards: document.querySelectorAll('.query-result').length, clear: !!document.querySelector('.messages-clear'), empty: !!document.querySelector('.queries-empty') })
+})()")"
+[[ "$cleared" == *'\"cards\":0,\"clear\":false,\"empty\":true'* ]] || { echo "FAIL: Clear did not empty the Queries tab: $cleared" >&2; exit 1; }
+echo "PASS: Queries tab lists result cards at the top; Clear on the tabs row empties it"
+
 echo "browser-test-query-shortcuts: PASS"

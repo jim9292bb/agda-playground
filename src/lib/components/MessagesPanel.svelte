@@ -124,6 +124,13 @@ $effect(() => {
       {/each}
     </div>
     <span class="messages-tabs-spacer"></span>
+    {#if selectedMessageTab === 'queries' && agdaController.queryResults.length}
+      <button
+        type="button"
+        class="messages-clear"
+        aria-label="Clear query results"
+        onclick={() => agdaController.clearQueryResults()}>Clear</button>
+    {/if}
     {@render copyButton()}
   </div>
 
@@ -237,6 +244,29 @@ $effect(() => {
 .messages-tab.active .messages-tab-count {
   background: var(--quiet-primary-fill-soft);
   color: var(--quiet-primary-text);
+}
+
+.messages-clear {
+  height: 24px;
+  margin-right: 2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-secondary);
+  font-size: .64rem;
+  cursor: pointer;
+}
+
+.messages-clear:hover {
+  background: var(--quiet-neutral-fill-softer);
+  color: var(--app-text-strong);
+}
+
+.messages-clear:focus-visible,
+.messages-copy:focus-visible {
+  outline: 2px solid var(--quiet-primary-text);
+  outline-offset: -2px;
 }
 
 .messages-copy {

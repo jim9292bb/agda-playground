@@ -3,18 +3,15 @@
 let { agdaController } = $props()
 </script>
 
+<!-- Inside the Queries tab, which already names the list (its Clear
+     button sits on the tabs row): one card per result, at the top, with
+     the Errors tab's margins and card look. -->
 <section class="queries-panel" aria-label="Agda query results">
-  <header class="queries-panel-header">
-    <span>Query results</span>
-    {#if agdaController.queryResults.length}
-      <button type="button" class="queries-clear-btn" onclick={() => agdaController.clearQueryResults()}>Clear</button>
-    {/if}
-  </header>
   {#if agdaController.queryResults.length}
     <div class="queries-list">
       {#each agdaController.queryResults as result (result.id)}
         <div class="query-result">
-          <div class="query-result-label">{result.label}</div>
+          <strong class="query-result-label">{result.label}</strong>
           <pre class="query-result-content">{result.content}</pre>
         </div>
       {/each}
@@ -26,44 +23,18 @@ let { agdaController } = $props()
 
 <style>
 .queries-panel {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  align-content: start;
   width: 100%;
   min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 12px;
   overflow: auto;
-  gap: 0;
-}
-
-.queries-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  color: var(--app-text);
-  font-size: .78rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-  text-transform: uppercase;
-}
-
-.queries-clear-btn {
-  border: 1px solid var(--quiet-neutral-stroke-softer);
-  border-radius: 4px;
-  padding: 1px 7px;
-  background: transparent;
-  color: var(--app-text-muted);
-  font-size: .75rem;
-  cursor: pointer;
-}
-
-.queries-clear-btn:hover {
-  border-color: var(--quiet-primary-stroke-soft);
-  color: inherit;
 }
 
 .queries-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  align-content: start;
   gap: 8px;
 }
 
@@ -73,29 +44,26 @@ let { agdaController } = $props()
 }
 
 .query-result {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 8px;
   border: 1px solid var(--quiet-neutral-stroke-softer);
-  border-radius: 4px;
+  border-left: 4px solid var(--quiet-primary-stroke);
+  border-radius: 6px;
   background: var(--quiet-neutral-fill-softer);
-  overflow: hidden;
 }
 
 .query-result-label {
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--quiet-neutral-fill-softer) 60%, transparent);
-  border-bottom: 1px solid var(--quiet-neutral-stroke-softer);
-  color: var(--app-text-muted);
-  font-size: .75rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-  text-transform: uppercase;
+  font-size: .76rem;
 }
 
 .query-result-content {
   margin: 0;
-  padding: 6px 8px;
+  color: var(--app-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: JuliaMono, monospace;
-  font-size: 12px;
+  font-size: .72rem;
 }
 </style>
