@@ -24,7 +24,7 @@ import {
  * @prop {string} input
  * @prop {string} [range]
  * @prop {string} [type]
- * @prop {string} [context]
+ * @prop {import('./effects').GoalContextSection[]} [context]
  */
 
 /**
@@ -32,7 +32,7 @@ import {
  * @prop {number | string} id
  * @prop {string} [range]
  * @prop {string} [type]
- * @prop {string | null} [context] null: forget the one known (see mergeGoalInfos)
+ * @prop {import('./effects').GoalContextSection[] | null} [context] null: forget the one known (see mergeGoalInfos)
  */
 
 /**

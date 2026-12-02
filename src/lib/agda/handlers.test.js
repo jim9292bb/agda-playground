@@ -261,7 +261,53 @@ describe('ResponseJSONRaw > DisplayInfo', () => {
     }))
     const setGoalInfoSpec = view.dispatchLog.find(spec =>
       /** @type {any} */ (spec.effects)?.value?.[0]?.id === 0)
-    expect(/** @type {any} */ (setGoalInfoSpec?.effects).value[0].context).toBe('Have: n\nn : N')
+    expect(/** @type {any} */ (setGoalInfoSpec?.effects).value[0].context).toEqual([
+      { items: ['Have: n'] },
+      { items: ['n : N'] },
+    ])
+  })
+
+  it('keeps each constraint and boundary face its own item, under a titled section', () => {
+    const { view, handlers } = makeSetup('')
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({
+      kind: 'DisplayInfo',
+      info: {
+        kind: 'GoalSpecific',
+        interactionPoint: { id: 3 },
+        goalInfo: {
+          kind: 'GoalType',
+          type: 'N → Set',
+          entries: [
+            { inScope: true, reifiedName: 'x', originalName: 'x', binding: 'N' },
+            { inScope: false, reifiedName: 'y', originalName: 'y', binding: 'N' },
+          ],
+          boundary: ['i = i0 ⊢ z'],
+          outputForms: ['?0 (suc x) =< suc x ≡ x\n  (blocked on _120)', '_122 := λ x → ?0 x'],
+        },
+      },
+    }))
+    const setGoalInfoSpec = view.dispatchLog.find(spec =>
+      /** @type {any} */ (spec.effects)?.value?.[0]?.id === 3)
+    expect(/** @type {any} */ (setGoalInfoSpec?.effects).value[0].context).toEqual([
+      { heading: 'Boundary (wanted)', items: ['i = i0 ⊢ z'] },
+      { items: ['x : N', 'y : N (not in scope)'] },
+      { heading: 'Constraints', items: ['?0 (suc x) =< suc x ≡ x\n  (blocked on _120)', '_122 := λ x → ?0 x'] },
+    ])
+  })
+
+  it('gives a goal with nothing to show an empty, known context', () => {
+    const { view, handlers } = makeSetup('')
+    handlers.ResponseJSONRaw?.(/** @type {any} */ ({
+      kind: 'DisplayInfo',
+      info: {
+        kind: 'GoalSpecific',
+        interactionPoint: { id: 4 },
+        goalInfo: { kind: 'GoalType', type: 'Bool', entries: [] },
+      },
+    }))
+    const setGoalInfoSpec = view.dispatchLog.find(spec =>
+      /** @type {any} */ (spec.effects)?.value?.[0]?.id === 4)
+    expect(/** @type {any} */ (setGoalInfoSpec?.effects).value[0].context).toEqual([])
   })
 
   it('dispatches setGoalInfo with the goal type/context for a GoalSpecific response', () => {

@@ -18,7 +18,7 @@ import { loadSplitRatio, saveSplitRatio } from '$lib/split-ratio'
  * splitStorageKey: string,
  * commandInputPrompt: import('svelte').ComponentProps<typeof GoalsPanel>['commandInputPrompt'],
  * commandInputError: string,
- * panelGoalInfos: { id: number | string, range?: string, type?: string, context?: string }[],
+ * panelGoalInfos: { id: number | string, range?: string, type?: string, context?: import('$lib/agda/effects').GoalContextSection[] }[],
  * activeGoalId: number | string | null,
  * activeGoalDetailStatus: 'idle' | 'loading' | 'ready' | 'error',
  * activeGoalDetailError: string,

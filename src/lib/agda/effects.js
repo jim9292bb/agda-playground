@@ -28,11 +28,21 @@ export const setGoalsAfterChanges = StateEffect.define()
 export const clearGoals = StateEffect.define()
 
 /**
+ * One part of a goal's details in the Goals panel, as Agda sends it: an
+ * untitled part (the "Have:" line, the context's entries) or a titled one
+ * ("Boundary (wanted)", "Constraints"). Each item is one of Agda's own
+ * entries and may span several lines.
+ * @typedef GoalContextSection
+ * @prop {string} [heading]
+ * @prop {string[]} items
+ */
+
+/**
  * @typedef GoalInfo
  * @prop {number | string} id
  * @prop {string} [range]
  * @prop {string} [type]
- * @prop {string | null} [context] null: forget the one known
+ * @prop {GoalContextSection[] | null} [context] null: forget the one known
  */
 /** @type {StateEffectType<GoalInfo[]>} */
 export const setGoalInfo = StateEffect.define()

@@ -15,7 +15,7 @@ import { attachAgdaIM } from '$lib/codemirror/agda-input-dom'
  *   hooks: import('$lib/agda/run-shortcut').AgdaShortcutHooks,
  * },
  * commandInputError: string,
- * panelGoalInfos: { id: number | string, range?: string, type?: string, context?: string }[],
+ * panelGoalInfos: { id: number | string, range?: string, type?: string, context?: import('$lib/agda/effects').GoalContextSection[] }[],
  * activeGoalId: number | string | null,
  * activeGoalDetailStatus: 'idle' | 'loading' | 'ready' | 'error',
  * activeGoalDetailError: string,
@@ -90,8 +90,21 @@ function agdaInputAction(el) {
               <span class="goal-id">?{goal.id}</span><span class="goal-type"><span class="goal-colon">{' : '}</span>{#if goal.type}{goal.type}{:else if active && activeGoalDetailStatus === 'loading'}<span class="goal-type-muted">…</span>{:else}<span class="goal-type-muted">?</span>{/if}</span>
             </button>
             {#if active}
-              {#if goal.context}
-                <pre class="goal-context">{goal.context}</pre>
+              {#if goal.context?.length}
+                <!-- The context's entries line by line; a titled section
+                     (Constraints, Boundary) sets each of its items apart. -->
+                <div class="goal-context">
+                  {#each goal.context as section, s (s)}
+                    <div class="goal-context-section" class:titled={section.heading}>
+                      {#if section.heading}
+                        <div class="goal-context-heading">{section.heading}</div>
+                      {/if}
+                      {#each section.items as item, i (i)}
+                        <pre class="goal-context-item">{item}</pre>
+                      {/each}
+                    </div>
+                  {/each}
+                </div>
               {:else if activeGoalDetailStatus === 'loading'}
                 <div class="goal-context goal-context-empty">Loading…</div>
               {:else if activeGoalDetailStatus === 'error'}
@@ -279,14 +292,41 @@ function agdaInputAction(el) {
   margin: 0 10px;
   padding: 6px 0 8px;
   border-top: 1px dashed var(--app-border-strong);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--app-text-secondary);
   font: inherit;
   line-height: 1.5;
 }
 
+.goal-context-section + .goal-context-section {
+  margin-top: 6px;
+}
+
+.goal-context-item {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
+.goal-context-heading {
+  margin-bottom: 2px;
+  color: var(--app-text-muted);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: .64rem;
+  font-weight: 650;
+}
+
+.goal-context-section.titled .goal-context-item {
+  padding: 3px 0;
+}
+
+.goal-context-section.titled .goal-context-item + .goal-context-item {
+  border-top: 1px solid var(--quiet-neutral-stroke-softer);
+}
+
 .goal-context-empty {
+  white-space: pre-wrap;
   color: var(--app-text-muted);
   font-family: inherit;
 }

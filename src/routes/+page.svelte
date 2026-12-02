@@ -747,7 +747,7 @@ function syncAgdaDiagnostics() {
 
 let textboxContent = $state('')
 let selectedExampleId = $state('cubical-prelude')
-let panelGoalInfos = $state(/** @type {{id: number | string, range?: string, type?: string, context?: string}[]} */([]))
+let panelGoalInfos = $state(/** @type {{id: number | string, range?: string, type?: string, context?: import('$lib/agda/effects').GoalContextSection[]}[]} */([]))
 let agdaDiagnostics = $state(/** @type {import('$lib/agda/diagnostics').AgdaDiagnostic[]} */([]))
 let activeGoalId = $state(/** @type {number | string | null} */(null))
 let activeGoalDetailRequestKey = $state('')

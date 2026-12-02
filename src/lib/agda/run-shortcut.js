@@ -6,7 +6,7 @@ import { pinnedPositions, pinPosition, unpinPosition } from '$lib/codemirror/pin
 /** @import { AgdaShortcutContext } from './shortcut-context' */
 
 /**
- * @typedef {{id: number | string, range?: string, type?: string, context?: string}} GoalInfo
+ * @typedef {{id: number | string, range?: string, type?: string, context?: import('./effects').GoalContextSection[]}} GoalInfo
  */
 
 /**

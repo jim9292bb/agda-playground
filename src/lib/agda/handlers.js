@@ -162,17 +162,22 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     return lines?.length ? `${heading}:\n${lines.join('\n')}` : ''
   }
 
-  /** @param {Agda._GoalInfo | undefined} goalInfo */
+  /** The Goals panel's details for a goal, kept in Agda's own pieces (one
+   *  item per context entry, per boundary face, per constraint) so the
+   *  panel can title the sections and set each constraint apart.
+   *  @param {Agda._GoalInfo | undefined} goalInfo
+   *  @returns {{ type?: string, context?: import('./effects').GoalContextSection[] }} */
   function summarizeGoalInfo(goalInfo) {
     if (goalInfo?.kind !== 'GoalType') return {}
-    const boundary = formatGoalSection(goalInfo.boundary, 'Boundary (wanted)')
     const aux = formatGoalAux(goalInfo.typeAux)
-    const context = formatContextEntries(goalInfo.entries ?? [])
-    const constraints = formatGoalSection(goalInfo.outputForms, 'Constraints')
-    return {
-      type: goalInfo.type,
-      context: [boundary, aux, context, constraints].filter(Boolean).join('\n'),
-    }
+    /** @type {import('./effects').GoalContextSection[]} */
+    const sections = [
+      { heading: 'Boundary (wanted)', items: goalInfo.boundary ?? [] },
+      { items: aux ? [aux] : [] },
+      { items: formatContextEntries(goalInfo.entries ?? []).split('\n').filter(Boolean) },
+      { heading: 'Constraints', items: goalInfo.outputForms ?? [] },
+    ]
+    return { type: goalInfo.type, context: sections.filter(section => section.items.length) }
   }
 
   /** Column-aligns the `:` across entries, matching agda-mode-vscode's own

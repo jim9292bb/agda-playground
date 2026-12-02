@@ -54,7 +54,7 @@ assert_active_goal_contains "n : N" "the active goal is expanded to its context"
 echo "PASS: goals list shows ?n : type and expands the active goal"
 
 # Every goal is framed; the active one still stands out (accent bar).
-set_editor_fixture "test-fixtures/agda/give-subst-lambda.agda" "{!   !}" 2 >/dev/null
+set_editor_fixture "test-fixtures/agda/give-subst-lambda.agda" "{! λ" 3 >/dev/null
 load_agda >/dev/null
 ab wait 1500 >/dev/null
 frames="$(js "JSON.stringify(Array.from(document.querySelectorAll('.goals-section .goal-entry')).map(e => ({
@@ -72,6 +72,26 @@ node -e '
   if (bad.length) { console.error("FAIL: " + bad.join("; ") + ": " + JSON.stringify(f)); process.exit(1) }
 ' "$frames"
 echo "PASS: every goal is framed and the active one stands out"
+
+# The active goal's details: context entries line by line, then a titled
+# Constraints section with each constraint its own item (a constraint's
+# "(blocked on …)" line stays with it).
+details="$(js "JSON.stringify(Array.from(document.querySelectorAll('.goal-entry.active .goal-context-section')).map(s => ({
+  heading: s.querySelector('.goal-context-heading')?.textContent ?? null,
+  items: Array.from(s.querySelectorAll('.goal-context-item')).map(i => i.textContent),
+})))")"
+node -e '
+  const d = JSON.parse(JSON.parse(process.argv[1]))
+  const bad = []
+  const ctx = d.find(s => s.heading === null)
+  const cons = d.find(s => s.heading === "Constraints")
+  if (!ctx || !ctx.items.includes("p : x + y ≡ y + x")) bad.push("the context entries are not listed one per item")
+  if (!cons || cons.items.length < 2) bad.push("constraints are not one item each under a Constraints heading")
+  else if (!cons.items.some(i => /=<[^]*\n\s+\(blocked on/.test(i))) bad.push("a constraint lost its (blocked on …) line")
+  if (d.at(-1) !== cons) bad.push("Constraints is not the last section")
+  if (bad.length) { console.error("FAIL: " + bad.join("; ") + ": " + JSON.stringify(d)); process.exit(1) }
+' "$details"
+echo "PASS: the active goal lists its context, then each constraint under a Constraints heading"
 
 # ── Goals / Messages divider: keyboard, remembered ──────────────────────────
 divider='.agda-side-split [role=separator]'
