@@ -96,6 +96,6 @@ assert_log_not_matches "CoverageIssue|Missing cases" "Final Load does not keep o
 assert_selector_count ".goal-entry" 1 "Final Load recreates goal card"
 assert_selector_count ".agda-hole[data-goal-id]" 1 "Final Load recreates goal marker"
 assert_active_goal_contains "?0" "Final Load active goal id"
-assert_active_goal_contains "?0 : N" "Final Load active goal type"
+assert_active_goal_contains "?0 N" "Final Load active goal type"
 
 echo "browser-test-load-state-refresh: PASS"

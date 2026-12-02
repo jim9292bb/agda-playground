@@ -162,22 +162,31 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     return lines?.length ? `${heading}:\n${lines.join('\n')}` : ''
   }
 
-  /** The Goals panel's details for a goal, kept in Agda's own pieces (one
-   *  item per context entry, per boundary face, per constraint) so the
-   *  panel can title the sections and set each constraint apart.
+  /** The Goals panel's details for a goal, kept in Agda's own pieces (the
+   *  fields of each context entry, one item per boundary face and per
+   *  constraint) so the panel can lay them out. Empty parts are left out.
    *  @param {Agda._GoalInfo | undefined} goalInfo
    *  @returns {{ type?: string, context?: import('./effects').GoalContextSection[] }} */
   function summarizeGoalInfo(goalInfo) {
     if (goalInfo?.kind !== 'GoalType') return {}
-    const aux = formatGoalAux(goalInfo.typeAux)
+    const { typeAux, boundary, entries, outputForms } = goalInfo
     /** @type {import('./effects').GoalContextSection[]} */
-    const sections = [
-      { heading: 'Boundary (wanted)', items: goalInfo.boundary ?? [] },
-      { items: aux ? [aux] : [] },
-      { items: formatContextEntries(goalInfo.entries ?? []).split('\n').filter(Boolean) },
-      { heading: 'Constraints', items: goalInfo.outputForms ?? [] },
-    ]
-    return { type: goalInfo.type, context: sections.filter(section => section.items.length) }
+    const context = []
+    if (typeAux?.kind === 'GoalAndHave') context.push({ kind: 'have', items: [typeAux.expr] })
+    if (typeAux?.kind === 'GoalAndElaboration') context.push({ kind: 'elaboration', items: [typeAux.term] })
+    if (boundary?.length) context.push({ kind: 'boundary', items: boundary })
+    if (entries?.length) {
+      context.push({
+        kind: 'context',
+        entries: entries.map(entry => ({
+          name: entry.reifiedName || entry.originalName,
+          type: entry.binding,
+          inScope: entry.inScope,
+        })),
+      })
+    }
+    if (outputForms?.length) context.push({ kind: 'constraints', items: outputForms })
+    return { type: goalInfo.type, context }
   }
 
   /** Column-aligns the `:` across entries, matching agda-mode-vscode's own

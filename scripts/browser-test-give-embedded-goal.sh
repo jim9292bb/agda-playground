@@ -50,6 +50,6 @@ while (( elapsed < 30000 )); do
   ab wait 500 >/dev/null
   elapsed=$((elapsed + 500))
 done
-assert_active_goal_contains "?0 : N" "The new goal is registered and shown in the Goals panel"
+assert_active_goal_contains "?0 N" "The new goal is registered and shown in the Goals panel"
 
 echo "browser-test-give-embedded-goal: PASS"

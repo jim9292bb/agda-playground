@@ -3,7 +3,7 @@ set -euo pipefail
 
 # The Agda side panel: status + environment menu (keyboard: opens on the
 # selected option, arrows move, Escape closes back to the toggle), goals
-# listed as `?n : type` with the active one expanded to its context, the
+# listed as `?n type` with the active one expanded to its context, the
 # Goals / Messages divider (keyboard-operable, remembered across reloads),
 # and the Messages tabs (counts, copy button).
 
@@ -48,10 +48,10 @@ set_editor_fixture "test-fixtures/agda/query-goal.agda" "{! n !}" 4 >/dev/null
 load_agda >/dev/null
 ab wait 1500 >/dev/null
 [[ "$(js "document.querySelectorAll('.goals-section .goal-entry').length")" == "1" ]] || fail "goals list should hold exactly one goal"
-assert_active_goal_contains "?0 : N" "the active goal reads ?0 : N"
+assert_active_goal_contains "?0 N" "the active goal reads ?0 N"
 assert_active_goal_contains "n : N" "the active goal is expanded to its context"
 [[ "$(js "document.querySelector('.goal-entry.active .goal-row')?.getAttribute('aria-expanded')")" == '"true"' ]] || fail "active goal row isn't aria-expanded"
-echo "PASS: goals list shows ?n : type and expands the active goal"
+echo "PASS: goals list shows ?n type and expands the active goal"
 
 # Every goal is framed; the active one still stands out (accent bar).
 set_editor_fixture "test-fixtures/agda/give-subst-lambda.agda" "{! λ" 3 >/dev/null
@@ -73,17 +73,17 @@ node -e '
 ' "$frames"
 echo "PASS: every goal is framed and the active one stands out"
 
-# The active goal's details: context entries line by line, then a titled
-# Constraints section with each constraint its own item (a constraint's
+# The active goal's details: context entries line by line under a Context
+# heading, then a Constraints section with each constraint its own item (a constraint's
 # "(blocked on …)" line stays with it).
 details="$(js "JSON.stringify(Array.from(document.querySelectorAll('.goal-entry.active .goal-context-section')).map(s => ({
-  heading: s.querySelector('.goal-context-heading')?.textContent ?? null,
+  heading: s.querySelector('.goal-context-heading')?.textContent.trim() ?? null,
   items: Array.from(s.querySelectorAll('.goal-context-item')).map(i => i.textContent),
 })))")"
 node -e '
   const d = JSON.parse(JSON.parse(process.argv[1]))
   const bad = []
-  const ctx = d.find(s => s.heading === null)
+  const ctx = d.find(s => s.heading === "Context")
   const cons = d.find(s => s.heading === "Constraints")
   if (!ctx || !ctx.items.includes("p : x + y ≡ y + x")) bad.push("the context entries are not listed one per item")
   if (!cons || cons.items.length < 2) bad.push("constraints are not one item each under a Constraints heading")

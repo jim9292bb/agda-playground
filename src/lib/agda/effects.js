@@ -28,13 +28,20 @@ export const setGoalsAfterChanges = StateEffect.define()
 export const clearGoals = StateEffect.define()
 
 /**
- * One part of a goal's details in the Goals panel, as Agda sends it: an
- * untitled part (the "Have:" line, the context's entries) or a titled one
- * ("Boundary (wanted)", "Constraints"). Each item is one of Agda's own
- * entries and may span several lines.
- * @typedef GoalContextSection
- * @prop {string} [heading]
- * @prop {string[]} items
+ * One hypothesis of a goal's context, in Agda's own fields. `type` may span
+ * several lines.
+ * @typedef GoalContextEntry
+ * @prop {string} name
+ * @prop {string} type
+ * @prop {boolean} inScope
+ */
+
+/**
+ * One part of a goal's details in the Goals panel, as Agda sends it. Each
+ * item is one of Agda's own entries and may span several lines: "have" is
+ * the type of the goal's contents, "elaboration" the term they elaborate to.
+ * @typedef {{ kind: 'have' | 'elaboration' | 'boundary' | 'constraints', items: string[] }
+ *   | { kind: 'context', entries: GoalContextEntry[] }} GoalContextSection
  */
 
 /**

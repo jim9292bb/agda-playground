@@ -76,7 +76,7 @@ ab wait 1200 >/dev/null
 [[ "$(visible '.messages-panel')" == "false" ]] || fail "Messages should wait behind the switch"
 [[ "$(visible '.goals-header')" == "false" ]] || fail "the bar's switch replaces Goals' own header on phones"
 [[ "$(shown_panel)" == "Goals" ]] || fail "panel should start on Goals"
-assert_active_goal_contains "?0 : N" "the active goal shows under the editor"
+assert_active_goal_contains "?0 N" "the active goal shows under the editor"
 click_js "[...document.querySelectorAll('.mobile-switch button')].find(b => b.textContent.includes('Messages'))"
 [[ "$(visible '.messages-panel')" == "true" && "$(visible '.goals-section')" == "false" ]] || fail "Messages switch didn't swap the panel"
 assert_log_contains "Load finished." "the log kept everything while hidden"
