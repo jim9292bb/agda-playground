@@ -1,7 +1,12 @@
+import { isolateHistory } from '@codemirror/commands'
 import { removeGoalInfo } from './effects'
 import { getGoalRangeById } from './goals'
 
 /** @import { EditorView } from '@codemirror/view' */
+
+/** Undo takes back Agda's edit alone, not also what was typed just before it
+ *  (history joins edits made within half a second of each other). */
+const ownUndoStep = isolateHistory.of('full')
 
 /**
  * @typedef LegacyGoalRange
@@ -110,6 +115,7 @@ function replaceRangeAndRemoveGoal(editorView, range, interactionPoint, replacem
     changes: { from: range.from, to: range.to, insert: replacement },
     selection: { anchor: range.from + replacement.length },
     effects: removeGoalInfo.of(interactionPoint),
+    annotations: ownUndoStep,
   })
 }
 
@@ -165,6 +171,7 @@ export function setGoalContent(editorView, interactionPoint, content) {
   if (!range || goalContent(editorView.state.doc.sliceString(range.from, range.to)) === null) return false
   editorView.dispatch({
     changes: { from: range.from + 2, to: range.to - 2, insert: ` ${content} ` },
+    annotations: ownUndoStep,
   })
   return true
 }
@@ -307,6 +314,7 @@ export function replaceGoalClause(editorView, goal, clauses, variant = 'Function
   editorView.dispatch({
     changes: { from: range.from, to: range.to, insert: replacement },
     selection: { anchor: range.from },
+    annotations: ownUndoStep,
   })
   editorView.dom.dispatchEvent(new CustomEvent('agda-reload-needed', {
     bubbles: true,

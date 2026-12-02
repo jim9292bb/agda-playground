@@ -1,6 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import { EditorState } from '@codemirror/state'
+import { history, undo } from '@codemirror/commands'
 import { offsetTracking } from '$lib/codemirror/offsets'
 import { agdaGoalState, getAgdaGoals } from './goal-state'
 import { buildGoalTransaction } from './goals'
@@ -29,7 +30,7 @@ class FakeEditorView {
  * @param {{id: number, hole: string}} [goalSpec]
  */
 function makeView(doc, goalSpec) {
-  let state = EditorState.create({ doc, extensions: [offsetTracking(), agdaGoalState] })
+  let state = EditorState.create({ doc, extensions: [offsetTracking(), agdaGoalState, history()] })
   if (goalSpec) {
     const from = doc.indexOf(goalSpec.hole)
     const to = from + goalSpec.hole.length
@@ -41,6 +42,18 @@ function makeView(doc, goalSpec) {
   }
   return new FakeEditorView(state)
 }
+
+describe('undo', () => {
+  it('takes back a Give without the text typed into the goal just before it', () => {
+    const view = makeView('foo = {!  !}', { id: 0, hole: '{!  !}' })
+    view.dispatch({ changes: { from: 9, insert: 'zero' }, userEvent: 'input.type' })
+    expect(removeGoalBoundary(view, 0, false, undefined)).toBe(true)
+    expect(view.state.doc.toString()).toBe('foo = zero')
+    const target = { state: view.state, dispatch: (/** @type {any} */ tr) => { view.state = tr.state } }
+    undo(target)
+    expect(view.state.doc.toString()).toBe('foo = {! zero !}')
+  })
+})
 
 describe('replaceGoal', () => {
   it('replaces a tracked goal with the given content and removes it from goal state', () => {

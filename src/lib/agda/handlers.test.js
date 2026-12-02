@@ -416,8 +416,9 @@ describe('ResponseJSONRaw > DisplayInfo', () => {
       },
     }))
     expect(controller.lastAgdaDiagnostics).toMatchObject([{ severity: 'error', line: 12 }, { severity: 'warning', line: 9 }])
-    const shown = view.dispatchLog.map(spec => /** @type {any} */ (spec.effects)?.value?.message ?? '').join('')
-    expect(shown).toContain('Unreachable clause')
+    // Whoever ran the command logs lastAgdaError; here it would come twice.
+    expect(controller.lastAgdaError).toContain('Unreachable clause')
+    expect(view.dispatchLog).toEqual([])
   })
 
   it("records Solve's SolveAll answer for the controller to give", () => {

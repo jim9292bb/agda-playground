@@ -19,7 +19,7 @@ import { formatConstraints } from './constraints'
  * @prop {boolean} suppressDisplayInfo
  * @prop {string | null} lastAgdaInternalError
  * @prop {string | null} lastAgdaError
- * @prop {import('./diagnostics').AgdaDiagnostic[]} lastAgdaDiagnostics
+ * @prop {import('./diagnostics').AgdaDiagnostic[] | null} lastAgdaDiagnostics
  * @prop {{filepath: string, position: number, cmPosition?: number} | null} lastJumpToError
  * @prop {{id: number, from: number, to: number, text: string} | undefined} [pendingCaseSplitGoal]
  * @prop {{id: number, from: number, to: number, text: string} | undefined} [pendingGiveGoal]
@@ -417,6 +417,8 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
           toAgdaDiagnostic(info.error.message, 'error'),
           ...errorWarningMessages(info).map(w => toAgdaDiagnostic(w, 'warning')),
         ]
+        // The log gets it once, from whoever ran the command ("Give failed: …").
+        return
       } else if (info.kind === 'AllGoalsWarnings') {
         // Agda's non-fatal errors (unsolved metas or constraints) and its
         // warnings: listed in the Errors tab, but the command that reported

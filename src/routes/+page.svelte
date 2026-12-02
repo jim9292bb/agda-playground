@@ -584,7 +584,7 @@ function codeMirror(el) {
 
 function clearScratchpadInteractionState() {
   panelGoalInfos = []
-  agdaDiagnostics = []
+  agdaController.clearDiagnostics()
   activeGoalId = null
   activeGoalDetailRequestKey = ''
   activeGoalDetailStatus = 'idle'
@@ -709,10 +709,7 @@ function focusGoal(goalId) {
 async function loadAgdaFile() {
   textboxContent = `Loading ${agdaController.currentFilePath}...\n`
   panelGoalInfos = []
-  agdaDiagnostics = []
-  if (agdaController.alsRouter) {
-    agdaController.alsRouter.lastAgdaDiagnostics = []
-  }
+  agdaController.clearDiagnostics()
   activeGoalId = null
   activeGoalDetailRequestKey = ''
   activeGoalDetailStatus = 'idle'
@@ -732,30 +729,23 @@ async function loadAgdaFile() {
 
   try {
     await agdaController.loadAgdaFile()
-    syncAgdaDiagnostics()
     textboxContent += 'Load finished.\n'
   } catch (err) {
-    syncAgdaDiagnostics()
     textboxContent += `Load failed: ${err instanceof Error ? err.message : String(err)}\n`
     throw err
   }
 }
 
-function syncAgdaDiagnostics() {
-  agdaDiagnostics = [...(agdaController.alsRouter?.lastAgdaDiagnostics ?? [])]
-}
-
 let textboxContent = $state('')
 let selectedExampleId = $state('cubical-prelude')
 let panelGoalInfos = $state(/** @type {{id: number | string, range?: string, type?: string, context?: import('$lib/agda/effects').GoalContextSection[]}[]} */([]))
-let agdaDiagnostics = $state(/** @type {import('$lib/agda/diagnostics').AgdaDiagnostic[]} */([]))
 let activeGoalId = $state(/** @type {number | string | null} */(null))
 let activeGoalDetailRequestKey = $state('')
 let activeGoalDetailStatus = $state(/** @type {'idle' | 'loading' | 'ready' | 'error'} */('idle'))
 let activeGoalDetailError = $state('')
 let selectedMessageTab = $state(/** @type {'log' | 'queries' | 'errors'} */('log'))
 let previousQueryResultCount = 0
-let previousDiagnosticCount = 0
+let previousDiagnosticsArrivals = 0
 // The editor's share of the workspace: on desktop the Agda panel defaults
 // to roughly 380px at common widths and the user's own split is remembered;
 // phones (editor over panel) keep their own split.
@@ -766,12 +756,15 @@ $effect(() => saveSplitRatio(LS_WORKSPACE_SPLIT_KEY, desktopSplit))
 // Phones: the editor over a collapsible Goals / Messages panel.
 const mobilePanel = new MobilePanelState()
 $effect(() => mobilePanel.watchKeyboard(window))
-// A command that failed (Give, Case split, ...) says so only in the log:
-// on a phone, show it rather than leave the panel collapsed over it.
+// A failure the Errors tab doesn't hold (no goal here, Agda not active, ...)
+// says so only in the log: on a phone, show it rather than leave the panel
+// collapsed over it.
 let previousLogLength = 0
 $effect(() => {
   const added = textboxContent.slice(previousLogLength)
   previousLogLength = textboxContent.length
+  const inErrorsTab = untrack(() => agdaController.commandFailure)
+  if (inErrorsTab && added.includes(inErrorsTab.message)) return
   if (/ failed: /.test(added) && untrack(() => isMobile)) {
     selectedMessageTab = 'log'
     mobilePanel.showMessages()
@@ -780,8 +773,8 @@ $effect(() => {
 
 // Auto-switch the Messages tab to whichever kind of result just arrived --
 // matches agda-mode-vscode's single-panel model (State__View.Panel.display
-// always shows the latest response). Edge-triggered on a genuine increase
-// (not a level check) so clearing results/diagnostics, or the user manually
+// always shows the latest response). Edge-triggered on something new (not a
+// level check) so clearing results/diagnostics, or the user manually
 // switching tabs when nothing new has happened, never fights the user.
 $effect(() => {
   const count = agdaController.queryResults.length
@@ -793,12 +786,12 @@ $effect(() => {
   previousQueryResultCount = count
 })
 $effect(() => {
-  const count = agdaDiagnostics.length
-  if (count > previousDiagnosticCount) {
+  const arrivals = agdaController.diagnosticsArrivals
+  if (arrivals > previousDiagnosticsArrivals) {
     selectedMessageTab = 'errors'
     if (untrack(() => isMobile)) mobilePanel.showMessages()
   }
-  previousDiagnosticCount = count
+  previousDiagnosticsArrivals = arrivals
 })
 
 // A command asking for input shows its prompt in Goals; on a phone, open
@@ -931,7 +924,7 @@ $effect(() => {
     onCancelCommandInput={commandInputState.cancel}
     onFocusGoal={focusGoal}
     {textboxContent}
-    {agdaDiagnostics}
+    agdaDiagnostics={agdaController.diagnostics}
     bind:selectedMessageTab
     mobile={isMobile ? mobilePanel : null} />
   {/snippet}

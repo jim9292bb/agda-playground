@@ -106,8 +106,13 @@ function cmOffsetsToAgdaRange(state, filepath, from, to, options = {}, agdaVersi
 export function goalContentToAgdaRange(state, filepath, goal, agdaVersion) {
   const from = 'outerFrom' in goal ? goal.outerFrom : goal.from
   const to = 'outerTo' in goal ? goal.outerTo : goal.to
+  // The text sent leaves out one space after `{!` (goal-state.js,
+  // parseGoalText), so it starts one further in: Agda counts the positions
+  // in its errors from here.
+  const content = state.doc.sliceString(from + 2, to - 2)
+  const start = content.startsWith(' ') && content.trim() ? 4 : 3
   return cmOffsetsToAgdaRange(state, filepath, from, to, {
-    start: { utf8Delta: 3, columnDelta: 3 },
+    start: { utf8Delta: start, columnDelta: start },
     end: { utf8Delta: -3, columnDelta: -1 },
   }, agdaVersion)
 }

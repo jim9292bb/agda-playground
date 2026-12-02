@@ -40,8 +40,9 @@ export class ALSMessageRouter {
     this.lastAgdaInternalError = null
     /** @type {string | null} */
     this.lastAgdaError = null
-    /** @type {import('./diagnostics').AgdaDiagnostic[]} */
-    this.lastAgdaDiagnostics = []
+    /** What the running command reported for the Errors tab; null: nothing.
+     *  @type {import('./diagnostics').AgdaDiagnostic[] | null} */
+    this.lastAgdaDiagnostics = null
     /** @type {{filepath: string, position: number, cmPosition?: number} | null} */
     this.lastJumpToError = null
     /** @type {{id: number, from: number, to: number, text: string} | undefined} */

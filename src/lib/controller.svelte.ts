@@ -12,6 +12,7 @@ import { ALSMessageRouter, makeLSPTransport, type AgdaIOTCMStatus } from './agda
 import { commit } from './codemirror/offsets'
 import { getAgdaDocumentVersion, getAgdaGoalById, goalToLegacyRange } from './agda/goal-state'
 import { abortCommand, giveCommand } from './agda/commands'
+import type { AgdaDiagnostic } from './agda/diagnostics'
 import { setGoalContent } from './agda/editor-mutations'
 import { emitRunningInfo } from './agda/effects'
 import { goalContentToAgdaRange } from './agda/ranges'
@@ -174,6 +175,13 @@ export class AgdaController {
   showImplicitArgs = $state(false)
   showIrrelevantArgs = $state(false)
   performanceEntries = $state<PerformanceEntry[]>([])
+  /** The errors and warnings the file has, from the last Load or goal listing. */
+  private fileDiagnostics = $state.raw<AgdaDiagnostic[]>([])
+  /** Set while the latest command is one Agda rejected; `message` is what the log says. */
+  commandFailure = $state.raw<{ message: string, diagnostics: AgdaDiagnostic[] } | null>(null)
+  /** Counts the times there was something new for the Errors tab to show. */
+  diagnosticsArrivals = $state(0)
+
   queryResults = $state<Array<{ id: number; label: string; content: string }>>([])
   private _nextQueryId = 0
 
@@ -539,6 +547,29 @@ export class AgdaController {
     })
   }
 
+  /** The Errors tab's list: what the latest command failed with, else the file's. */
+  get diagnostics(): AgdaDiagnostic[] {
+    return this.commandFailure?.diagnostics ?? this.fileDiagnostics
+  }
+
+  clearDiagnostics() {
+    this.fileDiagnostics = []
+    this.commandFailure = null
+  }
+
+  private recordDiagnostics(reported: AgdaDiagnostic[] | null, error: string | null, isLoad: boolean) {
+    const fileCount = this.fileDiagnostics.length
+    if (isLoad) this.fileDiagnostics = reported ?? []
+    if (error !== null) {
+      this.commandFailure = { message: error, diagnostics: reported ?? [] }
+      this.diagnosticsArrivals++
+      return
+    }
+    this.commandFailure = null
+    if (reported) this.fileDiagnostics = reported
+    if (this.fileDiagnostics.length > fileCount) this.diagnosticsArrivals++
+  }
+
   async runAgdaInteraction(interaction: string, options: AgdaCommandOptions = {}) {
     const encodedFilePath = JSON.stringify(this.currentFilePath)
     // The goal a Give/Case split was built for, staged on the router by
@@ -755,6 +786,7 @@ export class AgdaController {
 
     router.lastAgdaInternalError = null
     router.lastAgdaError = null
+    router.lastAgdaDiagnostics = null
     router.pendingSolutions = undefined
     router.pendingGiveGoal = options.pendingGiveGoal
     router.pendingCaseSplitGoal = options.pendingCaseSplitGoal
@@ -774,6 +806,11 @@ export class AgdaController {
         await new Promise(r => setTimeout(r, 50))
       }
       if (generation !== this.commandGeneration) throw new Error(AGDA_RESTARTED_MESSAGE)
+      // The app's own fetches (goal types, highlighting) are nobody's command.
+      const background = options.suppressDisplayInfo || options.suppressAgdaInternalErrors
+      if (!background && !router.runDiscarded) {
+        this.recordDiagnostics(router.lastAgdaDiagnostics, router.lastAgdaError, options.replaceGoals ?? false)
+      }
       return {
         discarded: router.runDiscarded,
         internalError: router.lastAgdaInternalError,
