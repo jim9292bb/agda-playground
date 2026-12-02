@@ -104,14 +104,12 @@ $effect(() => {
     </button>
   {/snippet}
 
-  <!-- The head (title, copy), then the Log / Queries / Errors tabs on
-       a row of their own. On phones the panel's bar names the panel, so the
-       head is left out and the copy button joins the tabs. -->
+  <!-- The head (title), then the Log / Queries / Errors tabs with the
+       copy button at the row's right end. On phones the panel's bar names
+       the panel, so the head is left out. -->
   {#if showHeading}
     <header class="messages-header">
       <h2 class="panel-heading">Messages</h2>
-      <span class="messages-header-spacer"></span>
-      {@render copyButton()}
     </header>
   {/if}
   <div class="messages-tabs-row">
@@ -125,10 +123,8 @@ $effect(() => {
           onclick={() => { selectedMessageTab = tab.id }}>{tab.label}{#if tab.count} <span class="messages-tab-count">{tab.count}</span>{/if}</button>
       {/each}
     </div>
-    {#if !showHeading}
-      <span class="messages-header-spacer"></span>
-      {@render copyButton()}
-    {/if}
+    <span class="messages-tabs-spacer"></span>
+    {@render copyButton()}
   </div>
 
   <div class="messages-body">
@@ -177,7 +173,7 @@ $effect(() => {
   color: var(--app-text-strong);
 }
 
-.messages-header-spacer {
+.messages-tabs-spacer {
   flex: 1 1 0;
 }
 

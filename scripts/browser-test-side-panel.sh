@@ -71,7 +71,15 @@ ab eval "(() => { localStorage.removeItem('$SPLIT_KEY'); return true })()" >/dev
 # ── Messages: segmented tabs, copy button ───────────────────────────────────
 [[ "$(js "document.querySelector('.messages-tab.active')?.getAttribute('aria-pressed')")" == '"true"' ]] || fail "active Messages tab isn't aria-pressed"
 [[ "$(js "document.querySelector('.messages-copy')?.getAttribute('aria-label')")" == '"Copy log"' ]] || fail "Messages copy button missing"
+copy_place="$(js "(() => {
+  const copy = document.querySelector('.messages-copy')
+  const row = document.querySelector('.messages-tabs-row')
+  if (!copy || !row || copy.parentElement !== row) return 'not in the tabs row'
+  const gap = row.getBoundingClientRect().right - copy.getBoundingClientRect().right
+  return gap < 12 ? 'right end' : 'gap ' + gap
+})()")"
+[[ "$copy_place" == '"right end"' ]] || fail "Messages copy button isn't at the right end of the Log / Queries / Errors row: $copy_place"
 [[ "$(js "document.querySelector('.messages-log-empty, .messages-log-entry')?.textContent.trim() ?? ''")" != '"WIP"' ]] || fail "Messages still shows the WIP placeholder"
-echo "PASS: Messages tabs are toggle buttons and there's a copy button"
+echo "PASS: Messages tabs are toggle buttons and the copy button ends their row"
 
 echo "PASS: side-panel"
