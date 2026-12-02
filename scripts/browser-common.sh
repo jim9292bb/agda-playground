@@ -239,6 +239,26 @@ wait_for_log_contains() {
   return 1
 }
 
+# wait_until <label> <JS expression> [timeout ms]: polls the page until the
+# expression is true. Prefer it to a fixed `ab wait`: how long Agda takes
+# depends on the machine. `doc` is the editor's text, `log` the Log's,
+# `goals` how many goals the Goals panel lists.
+wait_until() {
+  local label="$1" expression="$2" timeout_ms="${3:-30000}"
+  local deadline=$(( $(date +%s%3N) + timeout_ms ))
+  while (( $(date +%s%3N) < deadline )); do
+    if [[ "$(ab eval "(() => {
+      const doc = document.querySelector('.cm-content')?.cmTile?.view?.state.doc.toString() ?? ''
+      const log = document.querySelector('.messages-panel')?.dataset.logContent ?? ''
+      const goals = document.querySelectorAll('.goal-entry').length
+      return Boolean($expression)
+    })()" | tail -n 1)" == "true" ]]; then return 0; fi
+    ab wait 200 >/dev/null
+  done
+  echo "Timed out waiting until $label" >&2
+  return 1
+}
+
 wait_for_log_matches() {
   local pattern_json timeout_ms elapsed
   pattern_json="$(json_string "$1")"

@@ -7,6 +7,8 @@ source "$SCRIPT_DIR/browser-common.sh"
 
 open_app
 
+# Disabled for a moment after opening, while the page starts Agda.
+wait_until "the environment menu is enabled" "document.querySelector('.agda-env-toggle')?.disabled === false"
 pick_environment "agda-categories" >/dev/null
 ab wait 150 >/dev/null
 
