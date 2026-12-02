@@ -21,14 +21,16 @@ source "$SCRIPT_DIR/browser-common.sh"
 # `source-plfa.lagda.md`, not `source.lagda.md`.
 
 plfa_open_app() {
-  ab open "$APP_URL"
-  wait_for_app_ready .literate-cell
   # /plfa uses its own localStorage namespace (AgdaController's
   # sourceFileName: 'source-plfa.lagda.md') so it doesn't share state with
   # the default route or /literate. Each chapter is saved under its own
   # ':chapter:<id>' key and the last chapter is reopened on a plain visit,
-  # so clear all of them and open APP_URL again (a reload would keep the
-  # ?chapter= the page just put in the URL).
+  # so clear all of them first -- from a static file of the same origin, so
+  # that the app is opened once. Opening it, clearing and opening it again
+  # left each first page while its Agda was starting; soon after a chapter's
+  # Load that crashed the tab in Chrome 158 (a failed check inside Chrome, in
+  # the worker's thread), and the crash dump slowed the tests after it.
+  ab open "$(node -e 'process.stdout.write(new URL(process.argv[1]).origin)' "$APP_URL")/favicon.png" >/dev/null
   ab eval "(() => {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith('agda-web-ide-beta:doc:source-plfa.lagda.md')) localStorage.removeItem(key)
@@ -37,7 +39,7 @@ plfa_open_app() {
     localStorage.removeItem('agda-playground-plfa.last-chapter.v1')
     return true
   })()" >/dev/null
-  ab open "$APP_URL" >/dev/null
+  ab open "$APP_URL"
   wait_for_app_ready .literate-cell
 }
 
