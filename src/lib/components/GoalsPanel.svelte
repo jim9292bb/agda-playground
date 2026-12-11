@@ -14,6 +14,7 @@ import { attachAgdaIM } from '$lib/codemirror/agda-input-dom'
  * activeGoalDetailError: string,
  * commandInputElement: HTMLInputElement | undefined,
  * onSubmitCommandInput: () => void,
+ * onCommandInputChange: (value: string) => void,
  * onCancelCommandInput: () => void,
  * onFocusGoal: (id: number | string) => void,
  * showHeader?: boolean,
@@ -27,6 +28,7 @@ let {
   activeGoalDetailError,
   commandInputElement = $bindable(),
   onSubmitCommandInput,
+  onCommandInputChange,
   onCancelCommandInput,
   onFocusGoal,
   showHeader = true,
@@ -103,7 +105,8 @@ function nameColumn(entries) {
           id="command-input"
           use:agdaInputAction
           bind:this={commandInputElement}
-          bind:value={commandInputPrompt.value}
+          value={commandInputPrompt.value}
+          oninput={(/** @type {Event & { currentTarget: HTMLInputElement }} */ event) => onCommandInputChange(event.currentTarget.value)}
           autocomplete="off"
           spellcheck="false"
           placeholder="Agda expression or name"

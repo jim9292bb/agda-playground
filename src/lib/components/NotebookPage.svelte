@@ -1049,6 +1049,8 @@ function clearScratchpadInteractionState() {
   activeGoalDetailError = ''
   commandInputState.clear()
   settingsPanelVisible = false
+  // The Queries tab would keep showing results about the replaced source.
+  selectedMessageTab = 'log'
   hiddenView.dispatch({ effects: clearGoals.of() })
 }
 
@@ -1465,6 +1467,7 @@ $effect(() => {
     {activeGoalDetailError}
     bind:commandInputElement={commandInputState.element}
     onSubmitCommandInput={commandInputState.submit}
+    onCommandInputChange={commandInputState.setValue}
     onCancelCommandInput={commandInputState.cancel}
     onFocusGoal={focusGoal}
     {textboxContent}

@@ -150,9 +150,11 @@ $effect(() => {
                   <option>Follow browser preference</option>
                 </select>
               </label>
+              <!-- Always on (not a setting yet): shown checked, so it doesn't
+                   read as off. -->
               <label class="settings-toggle-row">
-                <input type="checkbox" disabled />
-                <span>Agda Unicode input method</span>
+                <input type="checkbox" checked disabled />
+                <span>Agda Unicode input method (always on: type <code>\to</code> for →)</span>
               </label>
               <!-- Both checkboxes show Agda's own setting as last reported by
                    its Status response (AgdaController.showImplicitArgs), so a
@@ -218,10 +220,11 @@ $effect(() => {
                     <input
                       type="text"
                       placeholder="Default"
+                      aria-label="Override {shortcut.label} shortcut"
                       value={shortcutDrafts[shortcut.id] ?? ''}
                       oninput={event => onSetShortcutDraft(shortcut.id, event.currentTarget.value)} />
                   </label>
-                  <button type="button" class="settings-action-button compact" onclick={() => onClearShortcutDraft(shortcut.id)}>Clear</button>
+                  <button type="button" class="settings-action-button compact" aria-label="Clear {shortcut.label} override" onclick={() => onClearShortcutDraft(shortcut.id)}>Clear</button>
                 </div>
               {/each}
             </div>

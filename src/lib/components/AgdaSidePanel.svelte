@@ -24,6 +24,7 @@ import { loadSplitRatio, saveSplitRatio } from '$lib/split-ratio'
  * activeGoalDetailError: string,
  * commandInputElement: HTMLInputElement | undefined,
  * onSubmitCommandInput: () => void,
+ * onCommandInputChange: (value: string) => void,
  * onCancelCommandInput: () => void,
  * onFocusGoal: (id: number | string) => void,
  * textboxContent: string,
@@ -45,6 +46,7 @@ let {
   activeGoalDetailError,
   commandInputElement = $bindable(),
   onSubmitCommandInput,
+  onCommandInputChange,
   onCancelCommandInput,
   onFocusGoal,
   textboxContent,
@@ -104,6 +106,7 @@ $effect(() => saveSplitRatio(splitStorageKey, goalsShare))
     {activeGoalDetailError}
     bind:commandInputElement
     {onSubmitCommandInput}
+    {onCommandInputChange}
     {onCancelCommandInput}
     {onFocusGoal}
     showHeader={!mobile}

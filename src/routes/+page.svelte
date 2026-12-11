@@ -6,7 +6,7 @@ import { SPSC } from 'spsc'
 import { basicSetup } from 'codemirror'
 import { EditorView, keymap } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
-import { indentWithTab } from '@codemirror/commands'
+import { indentWithTab, isolateHistory } from '@codemirror/commands'
 
 import SplitPane from '$lib/components/SplitPane.svelte'
 import AboutPanel from '$lib/components/AboutPanel.svelte'
@@ -600,6 +600,8 @@ function clearScratchpadInteractionState() {
   activeGoalDetailError = ''
   commandInputState.clear()
   settingsPanelVisible = false
+  // The Queries tab would keep showing results about the replaced source.
+  selectedMessageTab = 'log'
   agdaController.editorView?.dispatch({ effects: clearGoals.of() })
 }
 
@@ -614,6 +616,9 @@ function replaceScratchpadSource(source, message = 'Example loaded into editor. 
   view.dispatch({
     changes: { from: 0, to: view.state.doc.length, insert: source },
     selection: { anchor: 0 },
+    // Its own undo step: undo brings back exactly the text it replaced, not
+    // that text minus what was typed just before (merged into one group).
+    annotations: isolateHistory.of('full'),
   })
   agdaController.docStorage.save(source)
   clearScratchpadInteractionState()
@@ -943,6 +948,7 @@ $effect(() => {
     {activeGoalDetailError}
     bind:commandInputElement={commandInputState.element}
     onSubmitCommandInput={commandInputState.submit}
+    onCommandInputChange={commandInputState.setValue}
     onCancelCommandInput={commandInputState.cancel}
     onFocusGoal={focusGoal}
     {textboxContent}

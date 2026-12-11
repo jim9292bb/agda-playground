@@ -7,7 +7,12 @@
 #   on every route;
 # - Copy said nothing, whether it worked or not;
 # - the Examples button kept naming an example that had been edited away;
-# - the tab's title stayed the notebook's after switching to the Playground.
+# - the tab's title stayed the notebook's after switching to the Playground;
+# - picking an example right after typing: undo dropped what was typed too,
+#   and the Queries tab kept showing the old source's results;
+# - Settings showed the (always on) Unicode input as off, and named every
+#   shortcut's controls just "Override" / "Clear";
+# - typing in the command prompt made Svelte warn ownership_invalid_mutation.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,6 +43,18 @@ wait_until "the button names the example" "$label === 'Query practice'"
 ab eval "(() => { const v = document.querySelector('.cm-content').cmTile.view; v.dispatch({ changes: { from: 0, insert: '-- mine\\n' } }); return true })()" >/dev/null
 wait_until "the button says Examples again" "$label === 'Examples'"
 echo "PASS: the Examples button names only an example that is in the editor"
+
+# --- picking an example straight after typing, then undo
+ab eval "(() => { const v = document.querySelector('.cm-content').cmTile.view; v.focus(); v.dispatch({ changes: { from: v.state.doc.length, insert: 'typed' }, userEvent: 'input.type' }); document.querySelector('.messages-tab:not(.active)')?.click(); [...document.querySelectorAll('.messages-tab')].find(b => b.textContent.trim().startsWith('Queries')).click(); return true })()" >/dev/null
+ab eval "(() => { document.querySelector('.header-examples-btn').click(); return true })()" >/dev/null
+wait_until "the Examples menu is open" "document.querySelector('.header-examples-item')"
+ab eval "(() => { [...document.querySelectorAll('.header-examples-item')].find(b => b.textContent.trim() === 'Nat basics').click(); return true })()" >/dev/null
+wait_until "the example is in" "$label === 'Nat basics'"
+wait_until "the Log tab shows the example's note" "document.querySelector('.messages-tab.active')?.textContent.trim().startsWith('Log')" 3000
+ab eval "(() => { document.querySelector('.cm-content').cmTile.view.focus(); return true })()" >/dev/null
+ab press Control+z >/dev/null
+wait_until "undo brings back what was typed" "doc.endsWith('typed')" 3000
+echo "PASS: picking an example is one undo step of its own, and shows the Log"
 
 # --- a chord given up by leaving the editor
 set_editor_fixture test-fixtures/agda/plus-complete.agda >/dev/null
@@ -72,8 +89,16 @@ wait_until "End selects the last tab" "document.activeElement.id === 'settings-t
 ab press ArrowRight >/dev/null
 wait_until "the tabs wrap around" "document.activeElement.id === 'settings-tab-general'"
 [[ "$(js "document.querySelectorAll('.settings-panel [role=tab][tabindex=\"0\"]').length")" == 1 ]]
-ab press Escape >/dev/null
 echo "PASS: the Settings tabs follow the arrow keys"
+ab eval "(() => { document.querySelector('#settings-tab-editor').click(); return true })()" >/dev/null
+wait_until "the Unicode input shows as on" "[...document.querySelectorAll('.settings-toggle-row')].find(r => r.textContent.includes('Unicode input'))?.querySelector('input').checked"
+ab eval "(() => { document.querySelector('#settings-tab-commands').click(); return true })()" >/dev/null
+wait_until "each shortcut's controls are named after it" "(() => {
+  const names = [...document.querySelectorAll('.shortcut-settings-row')].flatMap(r => [...r.querySelectorAll('input, button')].map(e => e.getAttribute('aria-label')))
+  return names.length > 4 && names.includes('Override Load shortcut') && names.includes('Clear Load override') && new Set(names).size === names.length
+})()"
+ab press Escape >/dev/null
+echo "PASS: Settings shows the Unicode input as on and names each shortcut's controls"
 
 # --- Clear, Restart
 start_als
@@ -82,6 +107,8 @@ load_agda >/dev/null
 run_toplevel_prompted_chord n KeyN z
 # A finished query hands the focus to the editor, after its result shows.
 wait_until "the query is done" "document.querySelector('.messages-clear') && document.activeElement.matches('.cm-content')"
+if ab console 2>/dev/null | grep -q ownership_invalid_mutation; then echo "FAIL: typing in the command prompt warns ownership_invalid_mutation" >&2; exit 1; fi
+echo "PASS: the command prompt's input warns nothing"
 press_on .messages-clear
 focus_on '.messages-tab.active' "Clear leaves the focus on the Queries tab"
 ab eval "(() => { [...document.querySelectorAll('.agda-status-btn')].find(b => b.textContent.trim() === 'Restart').focus()

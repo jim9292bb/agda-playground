@@ -84,6 +84,12 @@ export class CommandInputState {
     void tick().then(() => this.element?.focus())
   }
 
+  /** The prompt's input as typed (the page owns the prompt, not the panel).
+   *  @param {string} value */
+  setValue = value => {
+    if (this.prompt) this.prompt.value = value
+  }
+
   cancel = () => {
     const label = this.prompt?.label
     this.prompt = null
