@@ -80,4 +80,31 @@ if [[ "$result" != *'"Errors'* ]]; then
 fi
 echo "PASS new diagnostic auto-switches to Errors tab"
 
+# A Load starts from an empty list, so its warnings always switch to Errors.
+# Other commands switch only for a diagnostic that wasn't there before (not
+# merely for a longer list): Show goals reporting the same warning leaves the
+# user where they are.
+expect_tab() {
+  local want="$1" label="$2" result
+  result="$(active_messages_tab)"
+  if [[ "$result" != *"\"$want"* ]]; then
+    echo "Expected $want tab: $label, got: $result" >&2
+    exit 1
+  fi
+  echo "PASS $label"
+}
+set_editor_fixture "test-fixtures/agda/warning-only.agda"
+load_agda
+ab wait 1500
+expect_tab "Errors" "warnings after Load switch to Errors"
+click_messages_tab "Log"
+set_editor_fixture "test-fixtures/agda/warning-incomplete-pattern.agda"
+load_agda
+ab wait 1500
+expect_tab "Errors" "a different, shorter warning list switches to Errors"
+click_messages_tab "Log"
+press_agda_chord "?" "Slash"
+ab wait 2000
+expect_tab "Log" "Show goals with the same warning leaves the Log tab alone"
+
 echo "browser-test-messages-tab-auto-switch: PASS"

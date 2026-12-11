@@ -184,8 +184,10 @@ export class AgdaController {
   private fileDiagnostics = $state.raw<AgdaDiagnostic[]>([])
   /** Set while the latest command is one Agda rejected; `message` is what the log says. */
   commandFailure = $state.raw<{ message: string, diagnostics: AgdaDiagnostic[] } | null>(null)
-  /** Bumped when a command fails, or when the file's diagnostics grow:
-   *  the pages switch to the Errors tab on each bump. */
+  /** Bumped when a command fails, or when the file's diagnostics include
+   *  one that wasn't there before (a Load starts from none): the pages
+   *  switch to the Errors tab on each bump. Fewer or the same diagnostics
+   *  don't bump it. */
   diagnosticsArrivals = $state(0)
 
   queryResults = $state<Array<{ id: number; label: string; content: string }>>([])
@@ -564,7 +566,7 @@ export class AgdaController {
   }
 
   private recordDiagnostics(reported: AgdaDiagnostic[] | null, error: string | null, isLoad: boolean) {
-    const fileCount = this.fileDiagnostics.length
+    const before = new Set(this.fileDiagnostics.map(d => d.message))
     if (isLoad) this.fileDiagnostics = reported ?? []
     if (error !== null) {
       this.commandFailure = { message: error, diagnostics: reported ?? [] }
@@ -573,7 +575,7 @@ export class AgdaController {
     }
     this.commandFailure = null
     if (reported) this.fileDiagnostics = reported
-    if (this.fileDiagnostics.length > fileCount) this.diagnosticsArrivals++
+    if (this.fileDiagnostics.some(d => !before.has(d.message))) this.diagnosticsArrivals++
   }
 
   async runAgdaInteraction(interaction: string, options: AgdaCommandOptions = {}) {
