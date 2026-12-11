@@ -427,8 +427,8 @@ async function init({
      *  browser-wasi-shim.ts's _toFetchUrl). Parsed out of
      *  getALSVersion()'s "Agda vX.Y.Z Language Server vN..." string
      *  instead of its own `--numeric-version` spawn — confirmed `als` has
-     *  no such flag of its own (agda-language-server's Options.hs only
-     *  defines --help/--port/--raw/--setup/--version; --numeric-version
+     *  no such flag of its own (agda-language-server v11's Options.hs only
+     *  defines --help/--port/--raw/--no-hover-cache/--setup/--version; --numeric-version
      *  isn't forwarded to the underlying Agda library either, since that
      *  only happens for options wrapped in +AGDA ... -AGDA) — spawning it
      *  directly silently produced no stdout output at all. */
