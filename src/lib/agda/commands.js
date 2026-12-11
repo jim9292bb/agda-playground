@@ -203,9 +203,10 @@ export function metasCommand(normalization) {
 }
 
 /**
- * Asks Agda which goals its constraints already determine. Agda only
- * answers with the solutions (a SolveAll response); filling them in is up
- * to the client, as in Emacs and agda-mode-vscode.
+ * Asks Agda which goals its constraints already determine. Agda sends the
+ * solutions in a SolveAll response but doesn't fill them in; that is up to
+ * the client (handlers.js records them, AgdaController gives them one by
+ * one), as in Emacs and agda-mode-vscode.
  * @param {Normalization} normalization
  */
 export function solveAllCommand(normalization) {
@@ -222,10 +223,9 @@ export function solveOneCommand(normalization, goal) {
 }
 
 /** Flips whether subsequent goal/query output shows implicit `{...}`
- *  arguments -- matches agda-mode-vscode's own scope: only Toggle is
- *  user-facing there (`ShowImplicitArgs Bool` exists in Agda's own
- *  protocol but is never sent by any client command, only used
- *  internally to restore a saved preference). */
+ *  arguments. agda-mode-vscode only sends the toggle; Emacs also sends
+ *  `ShowImplicitArgs True/False` when given a prefix argument, which this
+ *  app doesn't offer. */
 export function toggleImplicitArgsCommand() {
   return '(ToggleImplicitArgs)'
 }

@@ -2,7 +2,6 @@
 import { onDestroy, tick, untrack } from 'svelte'
 
 import { SPSC } from 'spsc'
-// import { SplitPane } from '@rich_harris/svelte-split-pane'
 import { basicSetup } from 'codemirror'
 import { EditorView, keymap } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
@@ -88,10 +87,10 @@ import 'katex/dist/katex.min.css'
 // The whole N-EditorView notebook app, shared by /literate and /plfa. Only
 // what genuinely differs between those two routes comes in as props: the
 // header picker (examples vs. PLFA chapters) is a snippet the route renders
-// with its own selection state, and the route drives content changes through
-// the exported `loadSource()` -- when the notebook replaces its document on
-// its own (Open file), `onSourceReplaced` tells the route to drop that
-// selection. All per-route persistence keys are derived from
+// with its own selection state. /literate drives content changes through the
+// exported `loadSource()`, /plfa through `openScopedSource()` (per-chapter
+// storage); when the notebook replaces its document on its own (Open file),
+// `onSourceReplaced` tells the route to drop its selection. All per-route persistence keys are derived from
 // `storageNamespace` and `sourceFileName`, which must stay exactly what each
 // route used before this component existed -- changing either silently orphans
 // users' saved documents, shortcut overrides, and Goals panel position.
@@ -171,8 +170,8 @@ function runtimeSummary() {
 
 /** @param {string} profileLabel */
 async function onDeploymentProfileChange(profileLabel) {
-  // A prompt's goal belongs to the Agda being replaced: the new one starts
-  // with no goals (and an empty /source), so submitting it would fail.
+  // A pending prompt was prepared for the Agda being replaced; the new one
+  // has not loaded the file, so its goal doesn't exist there.
   if (profileLabel !== agdaController.selectedProfileLabel) {
     commandInputState.abandon('the environment changed. Run the command again.')
   }
@@ -200,8 +199,9 @@ let isMobile = $derived(width < 540)
 
 // --- Cell model -------------------------------------------------------
 //
-// The document is an ordered array of markdown/code cells, each with its
-// own real, visible CodeMirror EditorView (Jupyter-style) -- see
+// The document is an ordered array of markdown/code cells (Jupyter-style):
+// a code cell, or a markdown cell being edited, has its own visible
+// CodeMirror EditorView; other markdown cells show rendered HTML -- see
 // literate-cells.js and literate-cell-sync.js for the underlying model.
 // `hiddenView` holds the one logical assembled `.lagda.md` document and is
 // what agdaController.editorView points to: every existing Agda
@@ -237,7 +237,8 @@ function hiddenViewUpdateListener(update) {
   if (update.docChanged && !isSyncEcho) {
     const preOffsets = computeCellContentOffsets(cells)
     const byCell = translateGlobalChangesToCells(preOffsets, update.changes)
-    // Agda's edit is its own undo step in the cell too (editor-mutations.js).
+    // Keep the edit's own undo isolation (editor-mutations.js isolates Give,
+    // Case split, ...) when replaying it into the cell.
     const isolate = update.transactions.map(tr => tr.annotation(isolateHistory)).find(Boolean)
     const annotations = [fromCellSync.of(true), ...(isolate ? [isolateHistory.of(isolate)] : [])]
     for (const [cellId, specs] of byCell) {
@@ -375,8 +376,10 @@ const basicTheme = EditorView.theme({
 
 /**
  * Truncates the assembled document to the code block containing the active
- * cell before syncing, so any command run from cell N only sees cells
- * 1..N -- the core literate-programming behavior.
+ * cell (the last cell when none is active) before syncing, so a command the
+ * shortcut runners run from cell N only sees cells up to N -- the core
+ * literate-programming behavior. The app's background goal fetches don't
+ * presync.
  * syncTruncatedSourceFileToDrive skips the actual reload when that exact
  * prefix is already loaded, so running several commands in a row inside
  * the same cell doesn't reload on every single one.
@@ -384,7 +387,7 @@ const basicTheme = EditorView.theme({
 async function literatePresync() {
   // Uses computeCellWrapperOffsets (cells-array-based), not
   // parseLiterateBlocks(hiddenView's text), for the same reason as
-  // insertCellAfterActive/deleteCurrentBlock above: parseLiterateBlocks
+  // insertCellAfterActive/deleteCell below: parseLiterateBlocks
   // inserts an extra (non-zero-length) markdown block for the blank line
   // between any two adjacent code cells with no markdown between them --
   // confirmed empirically to silently truncate right before the *second*
@@ -467,8 +470,9 @@ function insertCellAfterActive(/** @type {import('$lib/agda/literate-cells').Lit
   // another one starts with a cell-break line (assembleDocument).
   const oldNextPrefix = insertAt < cells.length ? cellPrefix(cells, insertAt) : ''
   // `cells` first, then hiddenView: the dispatch re-projects goals and
-  // highlighting from `cells` synchronously (CLAUDE.md, dispatch-ordering
-  // invariant), and the old array shifted every later cell's decorations.
+  // highlighting from `cells` synchronously (ROADMAP.md, "Notebook Routes":
+  // dispatch ordering), and the old array shifted every later cell's
+  // decorations.
   cells.splice(insertAt, 0, newCell)
   const newNextPrefix = insertAt + 1 < cells.length ? cellPrefix(cells, insertAt + 1) : ''
   hiddenView.dispatch({
@@ -625,21 +629,24 @@ function focusAdjacentGoal(direction) {
 
 /** @param {import('@codemirror/state').EditorState} state */
 function syncGoalPanel(state) {
+  const previous = panelGoalInfos
   panelGoalInfos = getAgdaGoals(state).map(goal => ({
     id: goal.id,
     range: goal.range,
     type: goal.type,
     context: goal.context,
   }))
+  // Show goals (any AllGoalsWarnings) clears a fetched context without an
+  // edit, so the document version, and with it the request key, stays the
+  // same: forget the request, or the active goal's context never comes back.
+  if (panelGoalInfos.some(goal => goal.context === undefined && previous.find(p => p.id === goal.id)?.context !== undefined)) {
+    activeGoalDetailRequestKey = ''
+  }
 
   const active = getActiveGoalId()
   activeGoalId = active != null && panelGoalInfos.some(goal => goal.id === active) ? active : null
 }
 
-/**
- * @param {number} goalId
- * @param {number} documentVersion
- */
 let autoFetchingGoalTypes = $state(false)
 
 // Goals whose background type fetch already ran for a document version:
@@ -908,10 +915,9 @@ function cellSyncExtensions(cellId, cellType) {
           // *after* it's already updated to the post-edit content: dispatch()
           // is synchronous and re-enters hiddenViewUpdateListener before
           // returning, so if cells[idx].text were still stale at that point,
-          // its own computeCellContentOffsets(cells) call would compute a
-          // window shifted by this edit's length -- misaligning goal/
-          // highlight projection for this cell and every cell after it for
-          // that one pass.
+          // its own computeCellContentOffsets(cells) call would get this
+          // cell's end, and every later cell's window, wrong by this edit's
+          // length -- misaligning goal/highlight projection for that pass.
           cells[idx].text = update.state.doc.toString()
           const preOffsets = computeCellContentOffsets(cells)
           const specs = translateCellChangesToGlobal(preOffsets[idx].from, update.changes)
@@ -924,9 +930,9 @@ function cellSyncExtensions(cellId, cellType) {
 
       if (update.selectionSet) syncCellSelectionToHidden(cellId, update.state.selection.main)
     }),
-    // Agda command shortcuts only make sense while a code cell is focused --
-    // a markdown cell (even mid-edit) is prose, not something Load/Give/
-    // Refine/etc. could ever act on.
+    // Agda command keys are bound in code cells only: a markdown cell (even
+    // mid-edit) is prose. (The Commands menu still works with a markdown
+    // cell active; Load then checks up to that cell.)
     ...(cellType === 'code'
       ? [
           cellDecorationOverlays(),
@@ -1019,8 +1025,8 @@ function registerCellView(cellId, view) {
   cellViews.set(cellId, view)
 }
 
-// A cell's editor goes away when a text block's Done closes it, or with the
-// whole notebook when a PLFA chapter is switched away. What it held beyond
+// A cell's editor goes away when a text block's Done closes it, or when a
+// PLFA chapter switch replaces the cells. What it held beyond
 // the text (selection, undo history) is kept here, so coming back to it
 // lets undo carry on (LiterateCellEditor's getSavedState).
 /** @type {Map<string, any>} cell id -> EditorState JSON */
@@ -1123,9 +1129,8 @@ function replaceScratchpadSource(source, what) {
 }
 
 /**
- * Replaces the whole notebook with `source` -- the route-facing entry point
- * (examples picker, PLFA chapter picker, `?chapter=` deep links), reached via
- * `bind:this`.
+ * Replaces the whole notebook with `source` -- /literate's examples picker
+ * calls it via `bind:this` (/plfa uses openScopedSource).
  * @param {string} source
  * @param {string} [what] what is being loaded, for the log message
  */
@@ -1292,7 +1297,8 @@ async function performLoad(blockIndex) {
   }
 }
 
-/** Loads only the cells up to and including the active one. */
+/** Loads only the cells up to and including the active one (all of them
+ *  when no cell is active). */
 async function loadAgdaFile() {
   const idx = cells.findIndex(c => c.id === activeCellId)
   await performLoad(idx >= 0 ? idx : cells.length - 1)
@@ -1474,10 +1480,8 @@ $effect(() => {
             {/if}
             {#if cell.type === 'markdown' && editingMarkdownCellId !== cell.id}
               <div class="literate-markdown-render" onclick={() => { activeCellId = cell.id }}>
-                <!-- Rendering the user's own local document, not third-party/untrusted
-                     content -- no server, no other users. This is the accepted trade-off
-                     already documented in the original single-buffer implementation
-                     (markdown-preview.js, now removed); unchanged here. -->
+                <!-- Safe for any source (own text, opened files, PLFA chapters):
+                     renderNotebookMarkdown uses markdown-it with raw HTML off. -->
                 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
                 <div class="literate-markdown-content">{@html renderNotebookMarkdown(cell.text)}</div>
                 <button type="button" class="literate-markdown-edit-btn" data-edit-cell={cell.id} aria-label="Edit this text block" onclick={() => enterMarkdownEditMode(cell.id)}>Edit</button>

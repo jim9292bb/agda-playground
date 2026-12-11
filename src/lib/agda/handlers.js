@@ -99,7 +99,7 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
   }
 
   /** Prefixes with the goal's own id, matching upstream's `"?N : type"` /
-   *  `"?N : Sort s"` rendering (`BasicOps.hs`'s `Pretty (OutputConstraint ...)`
+   *  `"Sort ?N"` rendering (`BasicOps.hs`'s `Pretty (OutputConstraint ...)`
    *  instance, mirrored by agda-mode-vscode's `Agda.res`) -- without this,
    *  a goal's AllGoalsWarnings entry is indistinguishable from any other.
    *  An unsolved meta that isn't a goal (an invisible goal) already comes
@@ -150,9 +150,9 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     }
   }
 
-  /** Entries with `inScope: false` are implicit bindings (e.g. from a
-   *  signature's `{A : Set}`) that Agda unified but aren't directly named in
-   *  the pattern -- Agda's own EmacsTop.hs still reports them, suffixed
+  /** Entries with `inScope: false` are names Agda marks out of scope (an
+   *  implicit `{A : Set}` the clause doesn't bind by name, a shadowed
+   *  variable, ...). Agda's own EmacsTop.hs still lists them, suffixed
    *  " (not in scope)", rather than dropping them.
    *  @param {Agda._ContextEntry[]} entries */
   function formatContextEntries(entries) {
@@ -362,7 +362,7 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
     },
     ResponseHighlightingInfoDirect(contents) {
       const infos = alsHighlightingInfosDirectSchema.decode(contents)
-      // @ts-expect-error: synthetic response object omits the schema's `kind` discriminant
+      // @ts-expect-error: the decoder's `kind` is typed as string, not the 'HighlightingInfo' literal
       return rawJsonHandlers.HighlightingInfo(infos)
     },
     ResponseInteractionPoints(contents) {
@@ -440,7 +440,8 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
           toAgdaDiagnostic(info.error.message, 'error'),
           ...errorWarningMessages(info).map(w => toAgdaDiagnostic(w, 'warning')),
         ]
-        // The log gets it once, from whoever ran the command ("Give failed: …").
+        // Not logged here: the caller reports it once (the shortcut runner
+        // logs "Give failed: …"; background fetches don't log).
         return
       } else if (info.kind === 'AllGoalsWarnings') {
         // Agda's non-fatal errors (unsolved metas or constraints) and its

@@ -19,19 +19,18 @@ import { makeDecoInvertedEffects } from '$lib/codemirror/inverted'
  * editor-mutations.js, shortcut-context.js, goals.js) already assumes,
  * completely unmodified.
  *
- * Deliberately has NO dependency on a real `EditorView`/DOM (only
- * `EditorState`/`ChangeSet`/`Decoration`/`RangeSet`, all plain data) so it
- * can be unit-tested directly -- this project has no jsdom/happy-dom test
- * environment (browser-dependent behavior is verified with real
- * `agent-browser` runs, per its established convention), so anything that
- * needs a real mounted `EditorView` has to live in thin, separately
- * browser-verified glue code instead of here.
+ * The translation and projection functions work on `EditorState`,
+ * `ChangeSet` and `RangeSet` alone, so they are unit-tested without a
+ * mounted view (this project has no jsdom/happy-dom environment). The
+ * extensions at the end of the file (cell overlays, highlighting hover) do
+ * need a mounted cell editor and are covered by the browser tests.
  */
 
 /**
- * Tags a transaction as having been *replayed* by this sync layer (as
- * opposed to a genuine local edit) -- both sync directions check for this
- * to avoid replaying an echo of their own replay back and forth forever.
+ * Tags a transaction the sync listeners must not replay to the other side:
+ * a replayed edit (so it doesn't echo back and forth forever), or a
+ * structural change NotebookPage already applied to the cells array itself
+ * (inserting, deleting or replacing cells).
  * @type {import('@codemirror/state').AnnotationType<boolean>}
  */
 export const fromCellSync = Annotation.define()
@@ -39,11 +38,11 @@ export const fromCellSync = Annotation.define()
 /**
  * Translates a cell's own local `ChangeSet` (from a transaction on that
  * cell's visible EditorView) into global-offset change specs to replay onto
- * the hidden composite view. `cellContentFrom` must be that cell's content
- * offset *before* this change (i.e. computed from the cells array as it
- * stood prior to applying `changes`) -- `changes.iterChanges` reports
- * positions relative to the pre-change document, which must line up with
- * the hidden view's current (not-yet-updated) document.
+ * the hidden composite view. `changes.iterChanges` reports positions in the
+ * cell's pre-change text, which line up with the hidden view's
+ * not-yet-updated document once `cellContentFrom` is added. An edit inside
+ * a cell doesn't move that cell's own start, so `cellContentFrom` may be
+ * read from the cells array before or after the cell's text is updated.
  * @param {number} cellContentFrom
  * @param {ChangeSet} changes
  * @returns {{from: number, to: number, insert: string}[]}
@@ -58,17 +57,16 @@ export function translateCellChangesToGlobal(cellContentFrom, changes) {
 }
 
 /**
- * Translates the hidden composite view's `ChangeSet` (from an
- * Agda-triggered mutation via editor-mutations.js -- Give/Refine/
- * MakeCase/etc, never a `fromCellSync` echo) into local change specs
- * grouped by the cell each change falls into. `cellOffsets` must be
- * `computeCellContentOffsets` computed from the cells array as it stood
- * *before* this transaction (matching `changes`' pre-change coordinate
- * space). Agda's own mutations are always scoped to a single goal, so each
- * individual change is expected to resolve to exactly one cell; a change
- * that doesn't cleanly fall within one cell's content range (e.g. it
+ * Translates the hidden composite view's `ChangeSet` (an Agda edit: Give,
+ * Refine, Case split, or the `?` → `{! !}` expansion after a Load; never a
+ * `fromCellSync` echo) into local change specs grouped by the cell each
+ * change falls into. `cellOffsets` must be `computeCellContentOffsets`
+ * computed from the cells array as it stood *before* this transaction
+ * (matching `changes`' pre-change coordinate space). One transaction can
+ * touch several cells (the `?` expansion does), but each single change
+ * should lie inside one cell's content; a change that doesn't (e.g. it
  * touches a synthesized fence/separator) is dropped rather than corrupting
- * an unrelated cell -- this should never happen for real Agda mutations.
+ * an unrelated cell.
  * @param {CellContentOffset[]} cellOffsets
  * @param {ChangeSet} changes
  * @returns {Map<string, {from: number, to: number, insert: string}[]>}
@@ -121,21 +119,10 @@ export function globalPositionToCell(cellOffsets, globalPos) {
  * projecting goal/highlighting decorations computed on the hidden
  * composite view down onto the one cell they visually belong in.
  *
- * Builds the result by collecting matched ranges into a plain array,
- * sorting it explicitly, then calling `RangeSet.of` -- not the more
- * obvious `RangeSetBuilder`, whose `.add()` requires strictly sorted,
- * non-overlapping insertion. Agda's real highlighting output can contain
- * genuinely overlapping decorations (confirmed empirically: a
- * `{-# BUILTIN NATURAL #-}` pragma tags the same token with two
- * overlapping decorations, e.g. both "agda-pragma" and "agda-keyword"),
- * which `RangeSet.between()`'s own traversal order doesn't reliably keep
- * sorted across such overlaps -- feeding that raw order straight into
- * `RangeSetBuilder.add()` throws "Ranges must be added sorted by `from`
- * position" from inside this function's caller (an
- * `EditorView.updateListener`, which swallows the exception) -- silently
- * dropping the highlight-decoration dispatch for that cell entirely, with
- * no visible error. `RangeSet.of(..., true)` sorts/merges arbitrary
- * ranges correctly instead of assuming they already arrive pre-sorted.
+ * The ranges go to `RangeSet.of(_, true)`, which sorts them by `from` and
+ * then `startSide`: `between()` doesn't yield one sorted order across a
+ * set's layers, and highlight.js nudges the `startSide` of other-aspect
+ * marks, so two marks starting at the same position can need either order.
  * @param {import('@codemirror/state').RangeSet<Decoration>} rangeSet
  * @param {number} windowFrom
  * @param {number} windowTo
@@ -147,27 +134,12 @@ export function projectRangeSetToWindow(rangeSet, windowFrom, windowTo) {
   rangeSet.between(windowFrom, windowTo, (from, to, value) => {
     const clippedFrom = Math.max(from, windowFrom)
     const clippedTo = Math.min(to, windowTo)
-    // Mark decorations must span at least one character -- a decoration
-    // that starts exactly at (or is clipped down to) the window's own
-    // edge collapses to zero width here, which Decoration.range() throws
-    // on ("Mark decorations may not be empty"), confirmed empirically to
-    // silently abort this whole projection (swallowed by the calling
-    // EditorView.updateListener) and drop every other cell's highlight
-    // update dispatched alongside it in the same pass.
+    // A mark can't be empty, and a range only touching the window clips
+    // to nothing.
     if (clippedFrom >= clippedTo) return
     raw.push({ from: clippedFrom - windowFrom, to: clippedTo - windowFrom, value })
   })
-  // `between()` on a RangeSet built from multiple joined layers (as
-  // highlightState's aspects is -- Agda can tag one token with more than
-  // one overlapping aspect, e.g. a BUILTIN pragma keyword gets both an
-  // "agda-pragma" and an "agda-keyword" decoration for the same range) is
-  // not guaranteed to yield strictly sorted output; confirmed empirically
-  // that passing its raw traversal order straight to `RangeSet.of(_, true)`
-  // silently drops unrelated entries elsewhere in the set rather than
-  // erroring. Sorting explicitly first avoids relying on RangeSet.of's own
-  // sort implementation to correct arbitrarily out-of-order input.
-  raw.sort((a, b) => a.from - b.from || a.to - b.to)
-  return RangeSet.of(raw.map(r => r.value.range(r.from, r.to)))
+  return RangeSet.of(raw.map(r => r.value.range(r.from, r.to)), true)
 }
 
 /**
@@ -222,7 +194,7 @@ export function projectHighlightToCells(state, cellOffsets) {
 
 /**
  * A cell's own local goal-mark overlay -- dispatched into by the hidden
- * view's projection driver (see the route) whenever `agdaGoalState` changes
+ * view's update listener in NotebookPage.svelte whenever `agdaGoalState` changes
  * there. Mapped through this cell's own local edits (`tr.changes`) so the
  * overlay stays visually consistent for the brief window between a local
  * edit and the next authoritative projection arriving back down from the

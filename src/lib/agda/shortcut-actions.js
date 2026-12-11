@@ -54,8 +54,9 @@ import {
  * @prop {() => void} load
  * @prop {(direction: 1 | -1) => void} focusAdjacentGoal
  * @prop {(label: string, command: AgdaShortcutCommand, hooks?: AgdaShortcutHooks) => void} run
- *   Runs `command` with the current shortcut context straight away, calling
- *   `hooks.onSuccess` / `hooks.onFailure` depending on how it ends.
+ *   Syncs the source, then runs `command` with the current shortcut context
+ *   without prompting, calling `hooks.onSuccess` / `hooks.onFailure`
+ *   depending on how it ends.
  * @prop {(label: string, command: AgdaPromptedShortcutCommand, hooks?: AgdaShortcutHooks) => void} runWithInputPrompt
  *   Runs `command` with the goal's own content as input, or prompts for
  *   input first when there is none (the prompt then owns `hooks`).
@@ -97,7 +98,8 @@ function clampPrefix(prefixCount) {
 
 /**
  * The normalization a shortcut uses after `prefixCount` `C-u` presses, or
- * null when the shortcut takes no normalization (the prefix is ignored).
+ * null when the shortcut takes no normalization. Compute takes none but
+ * reads the prefix through computeModeForPrefix instead.
  * @param {string} shortcutId
  * @param {number} prefixCount
  * @returns {Normalization | null}
@@ -244,8 +246,8 @@ export function dispatchAgdaShortcut(shortcut, host, prefixCount = 0) {
     case 'refine':
       // Unlike Give/Elaborate-give/Why-in-scope, Refine's own Agda command
       // (Cmd_refine_or_intro) has meaningful behavior for *empty* content --
-      // it falls back to "intro" (auto-introduce a constructor), succeeding
-      // outright when the goal type has exactly one constructor. Always
+      // Agda then tries "intro": a λ for a function type, or the
+      // constructor when only one fits (new holes for its arguments). Always
       // sending (never prompting first, unlike runWithInputPrompt) lets
       // Agda's own IntroNotFound/IntroConstructorUnknown responses surface
       // instead of a client-side prompt overriding that behavior.

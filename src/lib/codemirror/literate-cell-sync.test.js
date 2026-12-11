@@ -114,6 +114,23 @@ describe('projectRangeSetToWindow', () => {
     expect(results).toEqual([{ from: 2, to: 7, class: 'b' }])
   })
 
+  it('keeps marks that share a start but differ in startSide (highlight.js nudges other aspects)', () => {
+    const nudged = Decoration.mark({ class: 'short' })
+    nudged.startSide += 1
+    nudged.endSide -= 1
+    const rangeSet = Decoration.set([
+      nudged.range(10, 12),
+      Decoration.mark({ class: 'long' }).range(10, 15),
+    ], true)
+    const projected = projectRangeSetToWindow(rangeSet, 8, 18)
+
+    /** @type {string[]} */
+    const classes = []
+    projected.between(0, 100, (_from, _to, value) => { classes.push(value.spec.class) })
+
+    expect(classes.sort()).toEqual(['long', 'short'])
+  })
+
   it('clips a decoration that only partially overlaps the window', () => {
     const rangeSet = Decoration.set([Decoration.mark({ class: 'a' }).range(5, 15)])
     const projected = projectRangeSetToWindow(rangeSet, 10, 20)

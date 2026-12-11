@@ -17,6 +17,13 @@ assert_active_goal_contains "?0 N" "Active goal type"
 assert_active_goal_contains "a : N" "Active goal context includes a"
 assert_active_goal_contains "b : N" "Active goal context includes b"
 
+# Show goals clears the fetched context without an edit (same document
+# version): the active goal's context used to stay empty afterwards.
+cursor_in_goal 0
+press_agda_chord "?" "Slash"
+wait_until "the active goal's context after Show goals" "document.querySelector('.goal-entry.active')?.textContent.includes('a : N')" 10000 || true
+assert_active_goal_contains "a : N" "Active goal context after Show goals"
+
 assert_log_contains "Load finished." "Load finishes"
 assert_log_not_contains "a : N" "Silent goal detail query does not write context to log"
 assert_log_not_contains "b : N" "Silent goal detail query does not write context to log"

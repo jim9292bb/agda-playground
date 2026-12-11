@@ -182,6 +182,17 @@ describe('replaceGoalClause', () => {
     expect(view.state.doc.toString()).toBe('bar = λ where\n  zero → {!   !}\n  suc n → {!   !}')
   })
 
+  it('does not take `where` inside a name (`somewhere`) for the keyword', () => {
+    const doc = 'bar = λ { somewhere → {! !} }'
+    const view = makeView(doc)
+    const goalFrom = doc.indexOf('{! !}')
+    const goal = { from: goalFrom, to: goalFrom + '{! !}'.length }
+
+    replaceGoalClause(view, goal, ['zero → ?', 'suc n → ?'], 'ExtendedLambda')
+
+    expect(view.state.doc.toString()).toBe('bar = λ { zero → {!   !}\n       ; suc n → {!   !} }')
+  })
+
   it('leaves an unrelated top-level line untouched for the ExtendedLambda variant', () => {
     const doc = 'foo : N -> N\nfoo n = λ { x → {! !} }'
     const view = makeView(doc)

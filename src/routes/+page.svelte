@@ -2,7 +2,6 @@
 import { onDestroy, untrack } from 'svelte'
 
 import { SPSC } from 'spsc'
-// import { SplitPane } from '@rich_harris/svelte-split-pane'
 import { basicSetup } from 'codemirror'
 import { EditorView, keymap } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
@@ -87,8 +86,8 @@ function runtimeSummary() {
 
 /** @param {string} profileLabel */
 async function onDeploymentProfileChange(profileLabel) {
-  // A prompt's goal belongs to the Agda being replaced: the new one starts
-  // with no goals (and an empty /source), so submitting it would fail.
+  // A pending prompt was prepared for the Agda being replaced; the new one
+  // has not loaded the file, so its goal doesn't exist there.
   if (profileLabel !== agdaController.selectedProfileLabel) {
     commandInputState.abandon('the environment changed. Run the command again.')
   }
@@ -291,21 +290,24 @@ function focusAdjacentGoal(view, direction) {
 
 /** @param {EditorView} view */
 function syncGoalPanel(view) {
+  const previous = panelGoalInfos
   panelGoalInfos = getAgdaGoals(view.state).map(goal => ({
     id: goal.id,
     range: goal.range,
     type: goal.type,
     context: goal.context,
   }))
+  // Show goals (any AllGoalsWarnings) clears a fetched context without an
+  // edit, so the document version, and with it the request key, stays the
+  // same: forget the request, or the active goal's context never comes back.
+  if (panelGoalInfos.some(goal => goal.context === undefined && previous.find(p => p.id === goal.id)?.context !== undefined)) {
+    activeGoalDetailRequestKey = ''
+  }
 
   const active = getActiveGoalId(view)
   activeGoalId = active != null && panelGoalInfos.some(goal => goal.id === active) ? active : null
 }
 
-/**
- * @param {number} goalId
- * @param {number} documentVersion
- */
 let autoFetchingGoalTypes = $state(false)
 
 // Goals whose background type fetch already ran for a document version:
@@ -692,8 +694,6 @@ function openAgdaFile(event) {
     // don't describe this one.
     replaceScratchpadSource(text, 'File loaded into editor. Click Load to type-check it.\n')
     if (renamedFrom) textboxContent += moduleRenamedMessage(renamedFrom, 'source.agda')
-    // The editor no longer holds any example, so the picker shouldn't
-    // highlight one.
   }
   reader.readAsText(file)
   input.value = ''

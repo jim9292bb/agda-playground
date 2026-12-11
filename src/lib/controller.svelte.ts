@@ -53,7 +53,8 @@ export type AgdaCommandOptions = {
 
 /** What one command's responses reported, read before the next one runs. */
 export type AgdaCommandResult = {
-  /** The document was replaced while it ran: its responses were ignored. */
+  /** The document was replaced while it ran: its responses about the
+   *  document (goals, highlighting, edits, diagnostics) were ignored. */
   discarded: boolean,
   internalError: string | null,
   error: string | null,
@@ -183,7 +184,8 @@ export class AgdaController {
   private fileDiagnostics = $state.raw<AgdaDiagnostic[]>([])
   /** Set while the latest command is one Agda rejected; `message` is what the log says. */
   commandFailure = $state.raw<{ message: string, diagnostics: AgdaDiagnostic[] } | null>(null)
-  /** Counts the times there was something new for the Errors tab to show. */
+  /** Bumped when a command fails, or when the file's diagnostics grow:
+   *  the pages switch to the Errors tab on each bump. */
   diagnosticsArrivals = $state(0)
 
   queryResults = $state<Array<{ id: number; label: string; content: string }>>([])
@@ -201,8 +203,8 @@ export class AgdaController {
    *  config.sourceFileName so routes using a non-default source file (e.g.
    *  the literate-programming route's source.lagda.md) don't share storage
    *  with — and silently overwrite — the default route's saved buffer.
-   *  Equals the plain LS_DOC_KEY when sourceFileName is unset, matching
-   *  today's behavior exactly. */
+   *  Equals the plain LS_DOC_KEY when neither sourceFileName nor
+   *  docStorageScope is set. */
   get docStorageKey(): string {
     const base = this.config.sourceFileName ? `${LS_DOC_KEY}:${this.config.sourceFileName}` : LS_DOC_KEY
     return this.docStorageScope ? `${base}:chapter:${this.docStorageScope}` : base
@@ -333,10 +335,10 @@ export class AgdaController {
     this.performanceEntries = []
 
     // switchProfile() can replace the backend while this init() is still in
-    // flight (the select is re-enabled once the WASM has downloaded, while
-    // library zips are still being fetched). From then on this init()'s
-    // callbacks and result belong to an abandoned session and must not touch
-    // the controller's state, which now tracks the new backend.
+    // flight (the environment picker is enabled again once the WASM has
+    // downloaded, while library zips are still being fetched). From then on
+    // this init()'s callbacks and result belong to an abandoned session and
+    // must not touch the controller's state, which now tracks the new backend.
     const isCurrent = () => this._backend === backend
     this._initializingBackend = backend
     const port1 = await backend.init({
@@ -665,10 +667,11 @@ export class AgdaController {
 
   /**
    * Truncates the live document to the end of `blocks[blockIndex]` (a pure
-   * prefix cut — see literate-blocks.js's truncateToBlock) and, if that
-   * exact prefix isn't already the currently-loaded one, syncs it and
+   * prefix cut — see literate-blocks.js's truncateToBlock; the index is
+   * 0-based) and, unless that prefix was already checked, syncs it and
    * re-runs Cmd_load/tokenHighlighting so interaction points only exist for
-   * blocks 1..blockIndex. Positions ALS reports for content inside that
+   * blocks 0..blockIndex. Already checked: the same document version, or
+   * one whose only edits since are Agda's own `?` expansions. Positions ALS reports for content inside that
    * prefix land at the same offsets in the live document either way (a
    * prefix truncation never shifts anything before the cut point), so
    * callers can resolve the target goal from the live EditorView exactly as
@@ -686,7 +689,7 @@ export class AgdaController {
     if (!force && key === this._expandedBlockKey) {
       // Agda has checked this very prefix; only its `?`s were written out
       // since. Positions are to count from the text as it is now, as they do
-      // on `/`, where every command syncs the file first.
+      // on `/`, where every user command syncs the file first.
       await this._syncTruncatedStringToDrive(truncated)
       if (truncated !== full) await this._writeDriveFile(full)
       this._lastLoadedBlockKey = key
@@ -737,7 +740,8 @@ export class AgdaController {
   /**
    * Call before replacing the whole document (another example, chapter,
    * file, or another tab's version): the running command's remaining
-   * responses are ignored and queued ones are not sent.
+   * responses about the document are ignored (status and progress still
+   * apply) and queued ones are not sent.
    */
   discardCommandsForReplacedDocument() {
     this.documentEpoch++
@@ -765,7 +769,8 @@ export class AgdaController {
   }
 
   /**
-   * Sends one IOTCM request and waits for its ResponseEnd. Requests run one
+   * Sends one IOTCM request and waits until the router is ready again (its
+   * ResponseEnd, or a failed send). Requests run one
    * at a time in the order they were made (agda-mode-vscode queues them
    * too, Connection__Scheduler): Agda's responses carry no request id, so
    * two in flight at once would share each other's results and errors.

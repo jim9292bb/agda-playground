@@ -86,6 +86,20 @@ function convertBareGoalMarkers(editorView, text) {
 const HOLE_DELIMITERS = new Set([' ', '\t', '\n', '\r', '(', ')', '{', '}', ';', '.', '\\', '"', '@'])
 
 /**
+ * Where the last `word` standing alone as a token starts in `text`, or -1:
+ * `where` inside `somewhere` doesn't count.
+ * @param {string} text
+ * @param {string} word
+ */
+function lastStandaloneWord(text, word) {
+  for (let i = text.lastIndexOf(word); i !== -1; i = i === 0 ? -1 : text.lastIndexOf(word, i - 1)) {
+    const end = i + word.length
+    if ((i === 0 || HOLE_DELIMITERS.has(text[i - 1])) && (end === text.length || HOLE_DELIMITERS.has(text[end]))) return i
+  }
+  return -1
+}
+
+/**
  * Replace each standalone `?` (a hole) with `{!   !}`, leaving `?` inside
  * identifiers untouched.
  * @param {string} text
@@ -254,7 +268,8 @@ function reprintedClauseEnd(doc, goalTo) {
  * expression, not a sequence of top-level declarations, so only the current
  * clause -- found by searching backward from the goal for whichever comes
  * last among an unmatched `{`, a `;`, the `where` keyword, or a line break
- * -- gets rewritten, not the whole line.
+ * -- gets rewritten, not the whole line. agda-mode-vscode searches for the
+ * text "where" anywhere; here it must stand alone as a token.
  * @param {import('@codemirror/state').Text} doc
  * @param {number} goalFrom
  * @returns {{inWhereClause: boolean, indentWidth: number, caseStart: number, lastLineBreakOffset: number}}
@@ -280,7 +295,7 @@ function findExtendedLambdaClauseStart(doc, goalFrom) {
   const lastSemicolonIndex = textBeforeGoal.lastIndexOf(';')
   const lastSemicolonOffset = (lastSemicolonIndex === -1 ? 0 : lastSemicolonIndex) + 1
 
-  const lastWhereIndex = textBeforeGoal.lastIndexOf('where')
+  const lastWhereIndex = lastStandaloneWord(textBeforeGoal, 'where')
   const lastWhereTokenOffset = (lastWhereIndex === -1 ? 0 : lastWhereIndex) + 5
 
   const lastLineBreakOffset = Math.max(0, Math.max(
