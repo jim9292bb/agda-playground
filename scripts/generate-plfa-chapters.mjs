@@ -110,11 +110,30 @@ function stripModuleFence(text) {
   return text.replace(/```agda\nmodule plfa\.\S+ where\n```\n/, '')
 }
 
+/**
+ * One level down for every Markdown heading outside fenced code: the book
+ * gives its sections `#`, the same level as the chapter title prepended
+ * here, so a chapter read as a flat run of top-level headings (19 in
+ * Naturals). Anchors don't depend on the level.
+ * @param {string} text @returns {string}
+ */
+function demoteHeadings(text) {
+  let fence = null
+  return text.split('\n').map(line => {
+    const marks = /^(`{3,}|~{3,})/.exec(line)?.[1]
+    if (marks && (fence === null || marks[0] === fence[0] && marks.length >= fence.length)) {
+      fence = fence === null ? marks : null
+      return line
+    }
+    return fence === null && /^#{1,5} /.test(line) ? `#${line}` : line
+  }).join('\n')
+}
+
 /** @param {string} text @returns {string} */
 function stripChapter(text) {
   const { title, body } = stripFrontMatter(text)
   const stripped = stripModuleFence(body)
-  return title ? `# ${title}\n\n${stripped}` : stripped
+  return title ? `# ${title}\n\n${demoteHeadings(stripped)}` : stripped
 }
 
 async function exists(path) {

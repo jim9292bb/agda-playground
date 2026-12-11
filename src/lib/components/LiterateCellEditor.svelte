@@ -1,6 +1,8 @@
 <script>
 import { untrack } from 'svelte'
 import { EditorView } from '@codemirror/view'
+import { EditorState } from '@codemirror/state'
+import { historyField } from '@codemirror/commands'
 
 /**
  * Mounts one literate-programming cell's own visible CodeMirror EditorView.
@@ -26,12 +28,16 @@ import { EditorView } from '@codemirror/view'
  * @prop {import('@codemirror/state').Extension[]} extensions
  * @prop {(view: EditorView) => void} onView called once, right after the
  *   EditorView is constructed
- * @prop {() => void} [onDestroyed] called right before the view is
- *   destroyed
+ * @prop {(view: EditorView) => void} [onDestroyed] called right before the
+ *   view is destroyed
+ * @prop {() => any} [getSavedState] called once at mount, like getText: a
+ *   `state.toJSON({ history: historyField })` saved when this cell's editor
+ *   last went away. Used only
+ *   when its text is still the cell's, so undo carries on where it was.
  */
 
 /** @type {Props} */
-let { getText, extensions, onView, onDestroyed } = $props()
+let { getText, extensions, onView, onDestroyed, getSavedState } = $props()
 
 /** @type {import('svelte/attachments').Attachment} */
 function mount(el) {
@@ -43,15 +49,15 @@ function mount(el) {
   // snapshot read for the EditorView's initial construction, after which
   // CodeMirror's own state takes over completely.
   return untrack(() => {
-    const view = new EditorView({
-      doc: getText(),
-      parent: el,
-      extensions,
-    })
+    const text = getText()
+    const saved = getSavedState?.()
+    const view = saved?.doc === text
+      ? new EditorView({ parent: el, state: EditorState.fromJSON(saved, { extensions }, { history: historyField }) })
+      : new EditorView({ doc: text, parent: el, extensions })
     onView(view)
 
     return () => {
-      onDestroyed?.()
+      onDestroyed?.(view)
       view.destroy()
     }
   })

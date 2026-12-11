@@ -6,7 +6,7 @@ import { SPSC } from 'spsc'
 import { basicSetup } from 'codemirror'
 import { EditorView, keymap } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
-import { indentWithTab, isolateHistory } from '@codemirror/commands'
+import { indentWithTab, isolateHistory, historyField } from '@codemirror/commands'
 
 import SplitPane from '$lib/components/SplitPane.svelte'
 import LiterateCellEditor from '$lib/components/LiterateCellEditor.svelte'
@@ -487,6 +487,9 @@ function insertCellAfterActive(/** @type {import('$lib/agda/literate-cells').Lit
     // Select a placeholder ("_new block_") so typing replaces it.
     if (newCell.text) view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } })
     view.focus()
+    // Focus alone doesn't scroll the notebook pane (on a phone the new
+    // block landed below it); bring the block, with its Done, into view.
+    view.dom.closest('.literate-cell')?.scrollIntoView({ block: 'nearest' })
   })
 }
 
@@ -1016,9 +1019,49 @@ function registerCellView(cellId, view) {
   cellViews.set(cellId, view)
 }
 
-/** @param {string} cellId */
-function unregisterCellView(cellId) {
+// A cell's editor goes away when a text block's Done closes it, or with the
+// whole notebook when a PLFA chapter is switched away. What it held beyond
+// the text (selection, undo history) is kept here, so coming back to it
+// lets undo carry on (LiterateCellEditor's getSavedState).
+/** @type {Map<string, any>} cell id -> EditorState JSON */
+const savedCellStates = new Map()
+/** @type {Map<string, any[]>} chapter scope -> its cells' EditorState JSON, by position */
+const savedScopeStates = new Map()
+const MAX_SAVED_SCOPES = 8
+
+/** @param {import('@codemirror/view').EditorView} view */
+function cellStateJSON(view) {
+  return view.state.toJSON({ history: historyField })
+}
+
+/**
+ * @param {string} cellId
+ * @param {import('@codemirror/view').EditorView} view
+ */
+function unregisterCellView(cellId, view) {
   cellViews.delete(cellId)
+  if (cells.some(cell => cell.id === cellId)) savedCellStates.set(cellId, cellStateJSON(view))
+}
+
+/** Keeps the open cells' editor states under `scope`, for openScopedSource.
+ *  @param {string} scope */
+function saveScopeStates(scope) {
+  const states = cells.map(cell => {
+    const view = cellViews.get(cell.id)
+    return view ? cellStateJSON(view) : savedCellStates.get(cell.id)
+  })
+  savedScopeStates.delete(scope)
+  savedScopeStates.set(scope, states)
+  if (savedScopeStates.size > MAX_SAVED_SCOPES) savedScopeStates.delete(savedScopeStates.keys().next().value ?? '')
+}
+
+/** Hands the states kept for `scope` to the cells just built from it: by
+ *  position, each used only if its text is still the cell's.
+ *  @param {string} scope */
+function restoreScopeStates(scope) {
+  const states = savedScopeStates.get(scope)
+  if (!states || states.length !== cells.length) return
+  cells.forEach((cell, i) => { if (states[i]) savedCellStates.set(cell.id, states[i]) })
 }
 
 /** @type {string | null} */
@@ -1064,6 +1107,7 @@ function replaceScratchpadSource(source, what) {
   agdaController.discardCommandsForReplacedDocument()
   for (const view of cellViews.values()) view.destroy()
   cellViews.clear()
+  savedCellStates.clear()
   editingMarkdownCellId = null
   const nextCells = cellsFromSource(source)
   cells = nextCells
@@ -1107,6 +1151,13 @@ export async function scrollToAnchor(anchor) {
   requestAnimationFrame(() => requestAnimationFrame(() => find()?.scrollIntoView({ block: 'start' })))
 }
 
+/** A link to a heading in this notebook (`#anchor`): headings carry
+ *  `data-anchor`, not an `id`, so the browser itself scrolls nowhere. */
+function onHashChange() {
+  const anchor = decodeURIComponent(window.location.hash.slice(1))
+  if (anchor) void scrollToAnchor(anchor)
+}
+
 /** A second click on a link to the anchor the URL already names changes no
  *  URL, so nothing else would go there again. @param {MouseEvent} event */
 function followAnchorAgain(event) {
@@ -1125,9 +1176,12 @@ function followAnchorAgain(event) {
  */
 export function openScopedSource(scope, source, { what = 'Chapter', fresh = false, anchor = '', scrollTop = 0 } = {}) {
   agdaController.docStorage.flush()
+  const previousScope = agdaController.docStorageScope
+  if (previousScope) saveScopeStates(previousScope)
   agdaController.docStorageScope = scope
   const saved = agdaController.docStorage.load(source)
   replaceScratchpadSource(fresh ? source : saved, what)
+  if (!fresh) restoreScopeStates(scope)
   if (anchor) {
     void scrollToAnchor(anchor)
   } else {
@@ -1433,7 +1487,8 @@ $effect(() => {
                 getText={() => cell.text}
                 extensions={cellExtensions(cell.id, cell.type)}
                 onView={view => registerCellView(cell.id, view)}
-                onDestroyed={() => unregisterCellView(cell.id)}
+                onDestroyed={view => unregisterCellView(cell.id, view)}
+                getSavedState={() => savedCellStates.get(cell.id)}
               />
               {#if cell.type === 'markdown'}
                 <div class="literate-markdown-done-row">
@@ -1508,6 +1563,8 @@ $effect(() => {
   tabindex="-1"
   aria-hidden="true"
   onchange={openAgdaFile}>
+
+<svelte:window onhashchange={onHashChange} />
 
 <svelte:head>
   <title>{title}</title>
@@ -1667,6 +1724,22 @@ $effect(() => {
 
 .literate-markdown-content {
   cursor: default;
+  /* A long word (URL, identifier) wraps rather than widening the notebook. */
+  overflow-wrap: anywhere;
+}
+
+/* A wide display equation or table scrolls on its own instead of making the
+   whole notebook scroll sideways (phones). */
+.literate-markdown-content :global(.katex-display) {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+
+.literate-markdown-content :global(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .literate-markdown-content :global(h1),

@@ -21,6 +21,7 @@ export class MenuButton {
   async show() {
     this.open = true
     await tick()
+    this.#place()
     const items = this.#items()
     const current = items.find(item => item.classList.contains('active')) ?? items[0]
     current?.focus()
@@ -60,6 +61,25 @@ export class MenuButton {
     event.preventDefault()
     event.stopPropagation()
     keys[event.key]()
+  }
+
+  /**
+   * Pins the menu under its button with `position: fixed`, at most as tall as
+   * the room left below it. Positioned in the page instead, it hung out of
+   * whatever pane holds the button (on a phone, the notebook pane above the
+   * Agda panel), and moving to its last item scrolled that pane -- toolbar,
+   * button and all -- out of sight.
+   */
+  #place() {
+    const menu = this.menu, button = this.button
+    if (!menu || !button) return
+    const at = button.getBoundingClientRect()
+    const top = at.bottom + 4
+    menu.style.position = 'fixed'
+    menu.style.top = `${top}px`
+    menu.style.maxHeight = `${Math.max(120, Math.min(window.innerHeight * 0.7, window.innerHeight - top - 8))}px`
+    const width = menu.getBoundingClientRect().width
+    menu.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - width - 4))}px`
   }
 
   #items() {

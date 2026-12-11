@@ -1,6 +1,6 @@
 <script>
 import { onMount } from 'svelte'
-import { afterNavigate, replaceState } from '$app/navigation'
+import { afterNavigate, goto, replaceState } from '$app/navigation'
 import PlfaChapterPicker from '$lib/components/PlfaChapterPicker.svelte'
 import NotebookPage from '$lib/components/NotebookPage.svelte'
 import { deployProfiles } from '$lib/controller.svelte'
@@ -65,7 +65,7 @@ afterNavigate(navigation => {
   // A cross-chapter link in a chapter's text (?chapter=Naturals#plus)
   // navigates within this page: open the chapter it names, there. Back and
   // forward return to where the reader was in the chapter.
-  if (navigation.type === 'link' || navigation.type === 'popstate') {
+  if (navigation.type === 'link' || navigation.type === 'popstate' || navigation.type === 'goto') {
     const id = new URL(window.location.href).searchParams.get('chapter')
     const chapter = plfaChapters.find(c => c.id === id)
     if (chapter && chapter.id !== selectedChapterId) {
@@ -96,12 +96,6 @@ function urlAnchor() {
   return decodeURIComponent(window.location.hash.slice(1))
 }
 
-/** An anchor in the chapter that is already open. */
-function onHashChange() {
-  const anchor = urlAnchor()
-  if (anchor) void notebook?.scrollToAnchor(anchor)
-}
-
 /**
  * @param {PlfaChapter} chapter
  * @param {{ anchor?: string, scrollTop?: number }} [place]
@@ -111,6 +105,23 @@ function selectPlfaChapter(chapter, place = {}) {
   selectedChapterId = chapter.id
   notebook?.openScopedSource(chapter.id, chapter.source, place)
   rememberChapter(chapter.id)
+}
+
+/**
+ * A chapter picked from Chapters is a navigation of its own, so Back returns
+ * to the chapter before it (replacing the URL, as before, lost that entry).
+ * afterNavigate then opens it.
+ * @param {PlfaChapter} chapter
+ */
+function pickChapter(chapter) {
+  if (!routerReady || chapter.id === selectedChapterId) {
+    selectPlfaChapter(chapter)
+    return
+  }
+  const url = new URL(window.location.href)
+  url.searchParams.set('chapter', chapter.id)
+  url.hash = ''
+  void goto(url, { keepFocus: true, noScroll: true })
 }
 
 /** @param {PlfaChapter} chapter */
@@ -143,8 +154,6 @@ onMount(() => {
 })
 </script>
 
-<svelte:window onhashchange={onHashChange} />
-
 <NotebookPage
   bind:this={notebook}
   title="PLFA Notebook"
@@ -155,6 +164,6 @@ onMount(() => {
   {defaultSource}
   onSourceReplaced={() => { selectedChapterId = null; rememberChapter(null) }}>
   {#snippet picker()}
-    <PlfaChapterPicker chapters={plfaChapters} {selectedChapterId} onSelect={chapter => selectPlfaChapter(chapter)} onReset={resetPlfaChapter} />
+    <PlfaChapterPicker chapters={plfaChapters} {selectedChapterId} onSelect={pickChapter} onReset={resetPlfaChapter} />
   {/snippet}
 </NotebookPage>

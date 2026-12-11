@@ -103,7 +103,7 @@ const selectedLabel = $derived(examples.find(e => e.id === selectedExampleId)?.l
   border: 1px solid var(--quiet-neutral-stroke-softer);
   border-radius: 6px;
   box-shadow: 0 4px 12px var(--app-shadow);
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 /* Invisible full-viewport click-catcher so opening this dropdown and then
