@@ -35,7 +35,7 @@ describe('parseAgdaDiagnostic', () => {
     expect(parseAgdaDiagnostic('Loading /source.agda...')).toBeNull()
   })
 
-  // Agda < 2.8 (ALS 2.6.4.3 / 2.7.0.1) uses a comma between line and column
+  // Agda < 2.8 (2.7.0.1; earlier also 2.6.4.3) uses a comma between line and column
   // and never embeds an "error:"/"warning:" marker or error code — the
   // caller must supply defaultSeverity. Samples captured from real ALS
   // WASM output.

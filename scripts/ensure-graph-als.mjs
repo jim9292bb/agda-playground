@@ -3,7 +3,7 @@
  * extraction (Cmd_tokenHighlighting in generate-manifest.mjs) — into
  * .deploy-assets/.als/<GRAPH_ALS_VERSION>/:
  *
- *   als-<version>.wasm   downloaded from the als-runtime release
+ *   als-<version>.wasm   downloaded from the als-runtime-v11 release
  *   agda-data/           extracted from agda-data-<version>.zip (includes
  *                        precompiled builtin .agdai, so nothing is compiled)
  *   als-info.json        written last — its presence marks a complete install

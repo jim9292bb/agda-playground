@@ -2,7 +2,8 @@
 # Prepares static/ for serving:
 #   1. Downloads the ALS runtime assets (wasm + agda-data.zip) for every
 #      version referenced in deploy.config.json straight into static/als/
-#      from this project's als-runtime release (skipped when present).
+#      from this project's als-runtime-v11 release (skipped when present;
+#      the tag is set in scripts/als-release.mjs).
 #   2. Downloads the prebuilt PLFA .agdai cache from this project's
 #      plfa-agdai-v1 release, if deploy.config.json has a matching library
 #      configured and its agdaiDir isn't already populated (see

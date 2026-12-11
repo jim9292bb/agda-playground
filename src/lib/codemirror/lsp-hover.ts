@@ -8,8 +8,8 @@ import {highlightCode} from "@lezer/highlight"
 
 import {Text} from "@codemirror/state"
 
-// The ALS fork reads an LSP position's `character` as a code-point column
-// (agda-web-agda-language-server Agda/Position.hs toOffset), not the UTF-16
+// ALS reads an LSP position's `character` as a code-point column
+// (agda-language-server Agda/Position.hs toOffset, still so in v11), not the UTF-16
 // one LSP defaults to and @codemirror/lsp-client sends; every non-BMP
 // character (𝔹, 𝕥, emoji) before it on the line shifted the hover one token
 // right. Convert both ways here.

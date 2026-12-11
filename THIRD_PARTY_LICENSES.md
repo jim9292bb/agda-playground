@@ -13,11 +13,12 @@ runtime).
 
 **Used as:** The ALS WASM binaries (`static/als/<version>/als-<version>.wasm`,
 downloaded by `npm run setup` from this project's own
-[`als-runtime` release](https://github.com/jim9292bb/agda-playground/releases/tag/als-runtime),
+[`als-runtime-v11` release](https://github.com/jim9292bb/agda-playground/releases/tag/als-runtime-v11),
 one per supported Agda/ALS version — see `DEPLOYMENT.md`'s supported-versions
-table) are built from the Agda compiler. Provenance traces back to
-[agda-web/agda-language-server](https://github.com/agda-web/agda-language-server);
-this project re-publishes the same binaries under its own release so
+table) are built from the Agda compiler. They are upstream
+[agda/agda-language-server](https://github.com/agda/agda-language-server)
+v11's WASM builds, which this project runs through `wasm-opt -Oz` and
+re-publishes under its own release (both sha256s in the release notes) so
 `npm run setup` has a single, versioned download source. The binaries are
 served to every visitor of the deployed site.
 
@@ -60,8 +61,8 @@ SOFTWARE.
 **Used as:** The ALS WASM binaries (`static/als/<version>/als-<version>.wasm`)
 are built from this project and served to every visitor of the deployed site.
 
-**Source:** [banacorn/agda-language-server](https://github.com/banacorn/agda-language-server)
-(distributed via [agda-web/agda-language-server](https://github.com/agda-web/agda-language-server) releases)
+**Source:** [agda/agda-language-server](https://github.com/agda/agda-language-server)
+(v11 release's WASM builds, size-optimized with `wasm-opt -Oz`)
 
 **License:** MIT
 

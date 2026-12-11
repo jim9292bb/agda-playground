@@ -13,7 +13,7 @@ source "$SCRIPT_DIR/browser-common.sh"
 #   swallowed ("(\bN)" gave "(ℕ"), and clicking Run with the input method
 #   open deleted the symbol shown;
 # - hover after non-BMP characters on the line showed a token further
-#   right (the ALS fork reads LSP columns as code points);
+#   right (ALS reads LSP columns as code points);
 # - after a complete unique sequence (\bN) the input method stayed open, so
 #   the next Enter or Backspace acted on it instead of the text.
 

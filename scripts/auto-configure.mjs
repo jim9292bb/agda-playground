@@ -5,7 +5,7 @@
  * .agdai files from that library's cache release.
  *
  * ALS runtime assets are NOT handled here: `npm run setup` downloads them
- * from the als-runtime release straight into static/als/ per the versions
+ * from the als-runtime-v11 release straight into static/als/ per the versions
  * in deploy.config.json (scripts/ensure-als-static.mjs), and the local
  * graph tool is installed by npm install (scripts/ensure-graph-als.mjs).
  *

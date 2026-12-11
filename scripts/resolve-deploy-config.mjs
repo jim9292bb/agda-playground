@@ -34,7 +34,7 @@ export function readDeployConfig() {
 /**
  * Deduplicated ALS versions referenced by any configured profile. The `als`
  * field is a bare Agda version number (e.g. "2.8.0"); the WASM filename is
- * derived from it (als-<version>.wasm — the als-runtime release convention).
+ * derived from it (als-<version>.wasm — the als-runtime-v11 release convention).
  * wasmBytes is read from the downloaded file under static/als/<version>/
  * when present (used by the UI download progress bar; optional).
  * Returns { version, wasmFilename, wasmBytes } records.

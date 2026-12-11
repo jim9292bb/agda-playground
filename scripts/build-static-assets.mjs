@@ -23,7 +23,7 @@
  *     (src/lib/agda/prefetch.js degrades gracefully per library).
  *
  * ALS runtime assets (static/als/<version>/) are not built here — they are
- * downloaded ready-to-serve from the als-runtime release by
+ * downloaded ready-to-serve from the als-runtime-v11 release by
  * scripts/ensure-als-static.mjs (which wipes static/als/ itself before
  * downloading, for the same reason as below).
  *

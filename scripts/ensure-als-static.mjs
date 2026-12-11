@@ -7,7 +7,7 @@
  *   static/als/<version>/agda-data.zip        (served as-is; contains builtin
  *                                              sources + precompiled .agdai)
  *
- * The als-runtime release publishes assets in exactly this format, so this
+ * The als-runtime-v11 release (scripts/als-release.mjs) publishes assets in exactly this format, so this
  * is a pure download — no extraction, recompilation, or repackaging, and no
  * .deploy-assets/.als/ intermediate.
  *
