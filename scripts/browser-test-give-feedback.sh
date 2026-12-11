@@ -5,7 +5,8 @@ set -euo pipefail
 # - the Errors tab shows this Give's error (it kept the last Load's list) and
 #   its place (one column left of it before), the Log says it once, not twice;
 # - the next command that works puts the file's own list back;
-# - undo takes back an accepted Give alone, not the text typed just before it.
+# - undo takes back an accepted Give alone, not the text typed just before it;
+# - a Give whose expression comes from the prompt (empty goal) puts it in.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASE_URL="${APP_URL:-http://127.0.0.1:8099/}"
@@ -106,6 +107,19 @@ run_route() {
   ab wait 500 >/dev/null
   check "after undo, Load makes it a goal again" "
     if (document.querySelectorAll('$EDITOR [data-goal-id]').length !== 1) bad.push(doc().slice(-20))
+  "
+
+  # An empty goal asks for the expression; Agda answers a literal give by
+  # keeping the goal's own text, so the answer has to be written there first
+  # (it used to leave `g = ` with the hole gone and the answer lost).
+  js "(() => { $(helpers) const from = doc().indexOf('{!') + 2; V.dispatch({ changes: { from, to: doc().indexOf('!}'), insert: '  ' }, selection: { anchor: from + 1 } }); chord(' ', 'Space'); return true })()" >/dev/null
+  ab wait .command-input-panel >/dev/null
+  submit_command_prompt "s z" >/dev/null
+  wait_for_log_contains "Give finished." 30000 >/dev/null
+  ab wait 500 >/dev/null
+  check "Give from the prompt puts the answer in the empty goal" "
+    if (!/g = s z\\s*\$/.test(doc())) bad.push('text: ' + JSON.stringify(doc().slice(-20)))
+    if (document.querySelectorAll('$EDITOR [data-goal-id]').length !== 0) bad.push('a goal is left')
   "
 }
 

@@ -239,7 +239,7 @@ export function dispatchAgdaShortcut(shortcut, host, prefixCount = 0) {
         const goal = requireGoal(context)
         pendingGive.set(goal)
         return giveCommand(goal, context.range, input)
-      }, pendingGive.hooks)
+      }, { ...pendingGive.hooks, writeInputToGoal: true })
       break
     case 'refine':
       // Unlike Give/Elaborate-give/Why-in-scope, Refine's own Agda command

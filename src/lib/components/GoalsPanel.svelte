@@ -6,14 +6,7 @@ import { attachAgdaIM } from '$lib/codemirror/agda-input-dom'
  * active one expanded with its context; and the command-input prompt for
  * commands that need an expression.
  * @type {{
- * commandInputPrompt: null | {
- *   label: string,
- *   value: string,
- *   documentVersion: number,
- *   context: import('$lib/agda/shortcut-context').AgdaShortcutContext,
- *   command: (context: import('$lib/agda/shortcut-context').AgdaShortcutContext, input: string) => string | Promise<void>,
- *   hooks: import('$lib/agda/run-shortcut').AgdaShortcutHooks,
- * },
+ * commandInputPrompt: null | import('$lib/agda/command-input-state.svelte').CommandInputPrompt,
  * commandInputError: string,
  * panelGoalInfos: { id: number | string, range?: string, type?: string, context?: import('$lib/agda/effects').GoalContextSection[] }[],
  * activeGoalId: number | string | null,

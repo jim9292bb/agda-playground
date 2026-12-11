@@ -17,7 +17,7 @@ import { runAgdaCommand } from './run-shortcut'
 /** @import { AgdaShortcutHooks } from './run-shortcut' */
 /** @import { AgdaController } from '$lib/controller.svelte' */
 
-/** @typedef {(context: AgdaShortcutContext, input: string) => string | Promise<void>} InputCommand */
+/** @typedef {(context: AgdaShortcutContext, input: string) => string | void | Promise<string | void>} InputCommand */
 
 /**
  * @typedef {object} CommandInputPrompt

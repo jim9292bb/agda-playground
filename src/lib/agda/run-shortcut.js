@@ -1,4 +1,6 @@
 import { getAgdaShortcutContext } from './shortcut-context'
+import { setGoalContent } from './editor-mutations'
+import { getAgdaGoalById } from './goal-state'
 import { pinnedPositions, pinPosition, unpinPosition } from '$lib/codemirror/pinned-positions'
 
 /** @import { EditorView } from '@codemirror/view' */
@@ -24,6 +26,10 @@ import { pinnedPositions, pinPosition, unpinPosition } from '$lib/codemirror/pin
  * @prop {boolean} [allowEmptyInput]
  *   The input prompt may be submitted empty (Case split: empty splits on
  *   the result, Emacs's "empty for split on result").
+ * @prop {boolean} [writeInputToGoal]
+ *   Write the prompt's input into the empty goal before running the command
+ *   (Give: Agda answers a literal give by keeping the hole's own text, so it
+ *   has to be there, as Emacs and agda-mode-vscode put it there too).
  */
 
 /**
@@ -50,6 +56,23 @@ async function syncAndGetContext(view, agdaController, presync) {
   } finally {
     view.dispatch({ effects: unpinPosition.of(key) })
   }
+}
+
+/**
+ * Writes `input` into goal `goalId` with the caret inside it, then syncs and
+ * resolves the context afresh, so the range sent covers the new text.
+ * @param {EditorView} view
+ * @param {AgdaController} agdaController
+ * @param {((view: EditorView) => Promise<void>) | undefined} presync
+ * @param {number} goalId
+ * @param {string} input
+ * @returns {Promise<AgdaShortcutContext>}
+ */
+async function fillGoalAndGetContext(view, agdaController, presync, goalId, input) {
+  if (!setGoalContent(view, goalId, input)) throw new Error(`goal ${goalId} is no longer in the editor.`)
+  const goal = getAgdaGoalById(view.state, goalId)
+  if (goal) view.dispatch({ selection: { anchor: goal.outerTo - 2 } })
+  return syncAndGetContext(view, agdaController, presync)
 }
 
 /** @param {unknown} err */
@@ -147,7 +170,7 @@ export async function runAgdaShortcut(opts) {
  *     label: string,
  *     view: EditorView,
  *     context: AgdaShortcutContext,
- *     command: (context: AgdaShortcutContext, input: string) => string | Promise<void>,
+ *     command: (context: AgdaShortcutContext, input: string) => string | void | Promise<string | void>,
  *     hooks: AgdaShortcutHooks,
  *   ) => void,
  * }} opts
@@ -170,7 +193,10 @@ export async function runAgdaShortcutWithInputPrompt(opts) {
   }
 
   if (!context.input.trim()) {
-    onNeedsInput(label, view, context, command, hooks)
+    const goalId = context.goal?.id
+    onNeedsInput(label, view, context, hooks.writeInputToGoal && goalId !== undefined
+      ? async (_context, input) => command(await fillGoalAndGetContext(view, agdaController, presync, goalId, input), input)
+      : command, hooks)
     return
   }
 
