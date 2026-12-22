@@ -268,7 +268,7 @@ $effect(() => {
   border-radius: 10px;
   background: var(--quiet-neutral-fill, #fff);
   box-shadow: 0 18px 60px var(--app-shadow);
-  font-size: .8rem;
+  font-size: .72rem;
   overflow: hidden;
 }
 
@@ -334,7 +334,7 @@ $effect(() => {
   color: var(--app-text-secondary);
   cursor: pointer;
   font: inherit;
-  padding: 8px 10px;
+  padding: 7px 10px;
   text-align: start;
 }
 
@@ -344,7 +344,7 @@ $effect(() => {
 
 .settings-segmented-control button.active {
   background: var(--quiet-primary-fill-soft);
-  color: var(--app-text-strong);
+  color: var(--quiet-primary-text);
   font-weight: 600;
 }
 
@@ -359,9 +359,9 @@ $effect(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 48px;
+  min-height: 40px;
   box-sizing: border-box;
-  padding: 8px 0;
+  padding: 5px 0;
   border-bottom: 1px solid var(--quiet-neutral-stroke-softer);
 }
 
@@ -389,7 +389,7 @@ $effect(() => {
 .shortcut-settings-row input {
   box-sizing: border-box;
   min-width: 0;
-  height: 32px;
+  height: 28px;
   border: 1px solid var(--quiet-neutral-stroke-softer);
   border-radius: 6px;
   padding: 0 8px;
@@ -410,7 +410,7 @@ $effect(() => {
 
 .settings-action-button {
   flex: 0 0 auto;
-  height: 32px;
+  height: 28px;
   border: 1px solid var(--quiet-neutral-stroke-softer);
   border-radius: 6px;
   background: var(--app-surface);
@@ -472,7 +472,7 @@ $effect(() => {
 
 .shortcut-settings-name span {
   color: var(--app-text-muted);
-  font-size: .72rem;
+  font-size: .66rem;
 }
 
 .shortcut-settings-row input {
@@ -534,6 +534,20 @@ $effect(() => {
 
   .shortcut-settings-row {
     grid-template-columns: minmax(0, 1fr) 124px 60px;
+  }
+
+  .settings-row select,
+  .shortcut-settings-tools input,
+  .shortcut-settings-row input,
+  .settings-action-button {
+    height: 32px;
+  }
+
+  /* iOS zooms the page into a field whose text is under 16px. */
+  .settings-row select,
+  .shortcut-settings-tools input,
+  .shortcut-settings-row input {
+    font-size: 16px;
   }
 }
 </style>
