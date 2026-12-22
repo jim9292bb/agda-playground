@@ -266,7 +266,7 @@ function onWindowKeydown(/** @type {KeyboardEvent} */ event) {
   left: 12px;
   right: 12px;
   width: auto;
-  max-height: calc(100dvh - 140px);
+  max-height: calc(var(--visible-height, 100dvh) - 140px);
 }
 
 .commands-menu-toggle[aria-label] {

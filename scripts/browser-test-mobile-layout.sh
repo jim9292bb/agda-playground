@@ -9,7 +9,7 @@ set -euo pipefail
 # the panel on Goals with its prompt focused; a result switches to Messages.
 # The panel collapses on its own while the on-screen keyboard is up. Desktop
 # Chrome has none, so this fakes what one does to the visual viewport; that a
-# phone's keyboard really does that needs a phone.
+# phone's keyboard really does that needs a phone (scripts/android-phone/run.sh).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/browser-common.sh
@@ -132,8 +132,11 @@ ab eval "(() => { document.querySelector('.cm-content').cmTile.view.focus(); ret
 wait_until "the panel is open" "!$collapsed" 5000
 keyboard 500
 wait_until "the keyboard collapses the panel" "$collapsed" 5000
+# Regression: the page kept its height, so the keyboard covered the summary.
+wait_until "the summary is just above the keyboard" "Math.round(document.querySelector('.agda-side-panel').getBoundingClientRect().bottom) === 500" 5000
 keyboard ""
 wait_until "the panel is back without the keyboard" "!$collapsed" 5000
+wait_until "the page fills the window again" "Math.round(document.querySelector('.app-main').getBoundingClientRect().bottom) === innerHeight" 5000
 press_agda_chord "z" "KeyZ" >/dev/null
 wait_until "the prompt has the focus" "document.activeElement?.id === 'command-input'" 10000
 keyboard 500

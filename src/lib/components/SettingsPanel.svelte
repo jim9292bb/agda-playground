@@ -257,13 +257,13 @@ $effect(() => {
 .settings-panel {
   position: fixed;
   z-index: 41;
-  top: 50%;
+  top: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) / 2);
   left: 50%;
   transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   width: min(720px, calc(100vw - 24px));
-  height: min(560px, calc(100dvh - 48px));
+  height: min(560px, calc(var(--visible-height, 100dvh) - 48px));
   border: 1px solid var(--quiet-neutral-stroke-softer);
   border-radius: 10px;
   background: var(--quiet-neutral-fill, #fff);

@@ -1587,7 +1587,9 @@ $effect(() => {
 .app-main {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  position: relative;
+  top: var(--visible-top, 0);
+  height: var(--visible-height, 100%);
   background: var(--app-canvas);
 }
 
