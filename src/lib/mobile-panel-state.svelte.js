@@ -7,7 +7,8 @@ import { EditorView } from '@codemirror/view'
  * summary. While the on-screen keyboard is up it collapses on its own, so
  * the editor keeps the room -- unless focus is inside the panel (typing
  * into a command's prompt), which keeps it open. Tapping the summary or the
- * chevron overrides that until the keyboard next opens or closes.
+ * chevron overrides that until the keyboard next opens or closes; the
+ * keyboard stays up.
  *
  * The keyboard covers the bottom of the page without making it any shorter,
  * and the browser may scroll what's left up to show the cursor. So while it

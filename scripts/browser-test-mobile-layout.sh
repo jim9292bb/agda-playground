@@ -134,6 +134,14 @@ keyboard 500
 wait_until "the keyboard collapses the panel" "$collapsed" 5000
 # Regression: the page kept its height, so the keyboard covered the summary.
 wait_until "the summary is just above the keyboard" "Math.round(document.querySelector('.agda-side-panel').getBoundingClientRect().bottom) === 500" 5000
+# Regression: tapping the chevron or the summary took the focus from the
+# editor, which puts a phone's keyboard away in the middle of typing.
+typing="document.activeElement?.classList.contains('cm-content')"
+for button in .mobile-collapse-btn .mobile-collapse-btn .mobile-summary ".mobile-switch button:last-child" .mobile-collapse-btn; do
+  ab click "$button" >/dev/null
+  [[ "$(js "Boolean($typing)")" == "true" ]] || fail "tapping $button took the focus from the editor"
+done
+wait_until "the taps ended on a collapsed panel" "$collapsed" 5000
 keyboard ""
 wait_until "the panel is back without the keyboard" "!$collapsed" 5000
 wait_until "the page fills the window again" "Math.round(document.querySelector('.app-main').getBoundingClientRect().bottom) === innerHeight" 5000

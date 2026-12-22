@@ -68,6 +68,11 @@ const summary = $derived.by(() => {
   return { id: '', text: lastLine || 'No goals.' }
 })
 
+// The bar's buttons leave the focus where it is: taking it from the editor
+// would put the on-screen keyboard away in the middle of typing.
+/** @param {MouseEvent} event */
+const keepFocus = (event) => event.preventDefault()
+
 // Read out to screen readers (WCAG 4.1.3 Status Messages): what was just
 // added to the log (a whole multi-line error included), after a query
 // result that arrived with it. The Log tab's own role=log is unmounted
@@ -130,19 +135,20 @@ $effect(() => saveSplitRatio(splitStorageKey, goalsShare))
         class="mobile-status-btn"
         aria-label="Agda: {statusMeta.label}. {statusOpen ? 'Hide' : 'Show'} status and environment"
         aria-expanded={statusOpen && !mobile.collapsed}
+        onmousedown={keepFocus}
         onclick={() => { statusOpen = !statusOpen; mobile.expand() }}>
         <span class="mobile-status-dot" style="--dot-color: var(--app-{statusMeta.tone}-dot)" aria-hidden="true"></span>
       </button>
       {#if mobile.collapsed}
-        <button type="button" class="mobile-summary" onclick={mobile.expand}>
+        <button type="button" class="mobile-summary" onmousedown={keepFocus} onclick={mobile.expand}>
           {#if summary.id}<span class="mobile-summary-id">{summary.id}</span><span class="mobile-summary-colon">{' : '}</span>{/if}<span class="mobile-summary-text">{summary.text}</span>
         </button>
       {:else}
         <div class="mobile-switch" role="group" aria-label="Show">
-          <button type="button" class:active={mobile.tab === 'goals'} aria-pressed={mobile.tab === 'goals'} onclick={() => { mobile.tab = 'goals' }}>
+          <button type="button" class:active={mobile.tab === 'goals'} aria-pressed={mobile.tab === 'goals'} onmousedown={keepFocus} onclick={() => { mobile.tab = 'goals' }}>
             Goals <span class="mobile-switch-count">{panelGoalInfos.length}</span>
           </button>
-          <button type="button" class:active={mobile.tab === 'messages'} aria-pressed={mobile.tab === 'messages'} onclick={() => { mobile.tab = 'messages' }}>
+          <button type="button" class:active={mobile.tab === 'messages'} aria-pressed={mobile.tab === 'messages'} onmousedown={keepFocus} onclick={() => { mobile.tab = 'messages' }}>
             Messages{#if agdaDiagnostics.length} <span class="mobile-switch-count errors">{agdaDiagnostics.length}</span>{/if}
           </button>
         </div>
@@ -153,6 +159,7 @@ $effect(() => saveSplitRatio(splitStorageKey, goalsShare))
         class="mobile-collapse-btn"
         aria-label={mobile.collapsed ? 'Expand Agda panel' : 'Collapse Agda panel'}
         aria-expanded={!mobile.collapsed}
+        onmousedown={keepFocus}
         onclick={mobile.toggleCollapsed}>
         <svg class:flipped={mobile.collapsed} viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
