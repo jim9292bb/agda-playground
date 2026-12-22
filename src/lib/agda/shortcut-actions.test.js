@@ -1,6 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import {
+  autoAllCommand,
   autoOneCommand,
   computeCommand,
   computeToplevelCommand,
@@ -107,7 +108,7 @@ describe('dispatchAgdaShortcut', () => {
   it.each([
     'goal-type', 'context', 'goal-type-context', 'goal-type-context-infer',
     'goal-type-context-check', 'helper-function', 'give', 'elaborate-give',
-    'case-split', 'refine', 'auto',
+    'case-split', 'refine',
   ])('%s refuses to run outside a goal', id => {
     expect(() => dispatch(id).command(noGoal, 'x')).toThrow('Place the cursor inside a goal first.')
   })
@@ -144,6 +145,12 @@ describe('dispatchAgdaShortcut', () => {
     expect(kind).toBe('run')
     expect(command(inGoal)).toBe(expected)
     expect(command(noGoal)).toBe(expected)
+  })
+
+  it('auto runs on the goal under the cursor, else on every goal', () => {
+    const outside = dispatch('auto', 1)
+    expect(outside.command(noGoal)).toBe(autoAllCommand('Simplified'))
+    expect(outside.router.pendingGiveGoal).toBeUndefined()
   })
 
   it('solve-constraints solves the goal under the cursor, else every goal', () => {
@@ -228,12 +235,12 @@ describe('pending-goal cleanup hooks', () => {
     give.command(inGoal, 'x')
     expect(give.router.pendingGiveGoal).toBe(goal)
 
-    // A second Auto with the cursor outside any goal throws in requireGoal
+    // A Refine with the cursor outside any goal throws in requireGoal
     // before setting anything -- its onFailure must not clear Give's goal.
-    const auto = dispatch('auto')
-    auto.host.getAlsRouter = () => give.router
-    expect(() => auto.command(noGoal)).toThrow()
-    auto.hooks.onFailure?.()
+    const refine = dispatch('refine')
+    refine.host.getAlsRouter = () => give.router
+    expect(() => refine.command(noGoal)).toThrow()
+    refine.hooks.onFailure?.()
     expect(give.router.pendingGiveGoal).toBe(goal)
   })
 
@@ -326,6 +333,14 @@ describe('C-u normalization prefix', () => {
     }
     expect(dispatch('goal-type').command(inGoal)).toBe(goalTypeCommand('Simplified', goal))
     expect(dispatch('auto').command(inGoal)).toBe(autoOneCommand('AsIs', goal, 'RANGE', 'x'))
+  })
+
+  it('Refine asks for a pattern-matching lambda with any prefix', () => {
+    for (const count of [1, 2, 3]) {
+      const refine = dispatch('refine', count)
+      expect(refine.label).toBe('Refine [PatternLambda]')
+      expect(refine.command(inGoal)).toBe(refineCommand(goal, 'RANGE', 'x', true))
+    }
   })
 
   it('ignores the prefix for commands without variants', () => {

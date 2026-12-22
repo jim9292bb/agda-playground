@@ -18,8 +18,8 @@ for this browser-hosted single-file Agda playground IDE. Use it before searching
 | `C-c C-l` | Load | `Cmd_load` through ALS load flow |
 | `C-c C-Space` | Give | `Cmd_give WithoutForce goalId range content` |
 | `C-c C-c` | Case split | `Cmd_make_case goalId range content` |
-| `C-c C-r` | Refine | `Cmd_refine_or_intro False goalId range content` |
-| `C-c C-a` | Auto `[AsIs]` | `Cmd_autoOne AsIs goalId range content` |
+| `C-c C-r` | Refine | `Cmd_refine_or_intro False goalId range content`; with `C-u`, `True` (a pattern-matching lambda) |
+| `C-c C-a` | Auto `[AsIs]` | `Cmd_autoOne AsIs goalId range content` in a goal, else `Cmd_autoAll AsIs` |
 | `C-c C-m` | Elaborate and give `[Simplified]` | `Cmd_elaborate_give Simplified goalId noRange content` |
 | `C-c C-h` | Helper function type `[AsIs]` | `Cmd_helper_function AsIs goalId noRange content` |
 | `C-c C-f` | Next goal | browser-side focus next goal |
@@ -74,6 +74,7 @@ dispatch live in `src/lib/agda/shortcut-actions.js` (`normalizationForPrefix`,
 | --- | --- | --- | --- | --- |
 | Goal type, Context, Goal type and context, ...inferred type, ...checked type, Infer type, Search about, Module contents, Elaborate and give | `Simplified` | `Instantiated` | `Normalised` | `HeadNormal` |
 | Auto, Helper function type, Solve constraints, Show goals | `AsIs` | `Simplified` | `Normalised` | `HeadNormal` |
+| Refine (an empty goal of a function type) | `λ x → ?` | `λ { x → ? }` | same | same |
 | Compute normal form | `DefaultCompute` | `IgnoreAbstract` | `UseShowInstance` | `UseShowInstance` (agda-mode-vscode binds no third level) |
 
 Other shortcuts ignore the prefix, Show constraints included: agda-mode-vscode
@@ -82,6 +83,7 @@ and later, and this playground runs 2.7.0.1 and 2.8.0.
 
 ## Important Behavior
 
+- `C-c C-a` outside a goal runs Auto on every goal. Agda answers with one `GiveAction` per solved goal and no summary, so the app counts them and logs "2 goals solved." or "No solutions found.". Run again without a Load, Agda 2.7 and 2.8 also give the goals the last run solved; those are passed over.
 - `C-c C-.` falls back to `Cmd_goal_type_context` when the active goal content is empty.
 - Commands that need content use the command input panel when the active goal is empty (or the cursor is outside any goal, for commands that also work at top level).
 - With text selected in the editor, Agda chords don't fire: a leading `Ctrl-c` / `Ctrl-x` / `Ctrl-u` is the editor's own copy / cut / undo-selection, matching agda-mode-vscode's `!editorHasSelection` on every chord keybinding (`chordYieldsToSelection` in `src/lib/agda/shortcuts.js`). A chord already under way still completes. A selection is never used as a command's input.
@@ -113,8 +115,8 @@ file, no `ert-deftest` anywhere in the Agda repo).
 | `C-c C-l` | Load | (implicit in nearly every script via `load_and_wait`) | — | `Cmd_load_no_metas.in` |
 | `C-c C-Space` | Give | `core-commands`, `damaged-goal-boundaries`, `goal-lifecycle`, `give-embedded-goal` | `Test__Give.res` | `GiveSharp`, `GiveSize`, `GiveWithForce`, `GiveInSpiteOfUnsolvedIrr` |
 | `C-c C-c` | Case split | `core-commands`, `damaged-goal-boundaries`, `goal-lifecycle`, `case-split-extended-lambda`, `command-input-panel` | `Test__CaseSplit.res` | `CaseSplitAndImplicits`, `ExtendedLambdaCase`, `Multisplit`, `SplitOnHidden`, `SplitResult`, `SplitLetBound`, `SplitOnResultCopatternsDisabled`, `SplitPreserveInstanceProjection`, `unicodelambdasplit` |
-| `C-c C-r` | Refine | `core-commands`, `refine-intro` | `Test__Refine.res` | `IntroHIT`, `IntroSharp` (intro fallback) |
-| `C-c C-a` | Auto | `core-commands`, `auto` | `Test__Auto.res` | `Auto-IndexedDatatypes`, `Auto-Modules`, `Allto`, `test/interaction/Auto/`, `Mimer-BasicLogic`, `Mimer-Misc` |
+| `C-c C-r` | Refine | `core-commands`, `refine-intro`, `refine-pattern-lambda` | `Test__Refine.res` | `IntroHIT`, `IntroSharp` (intro fallback) |
+| `C-c C-a` | Auto | `core-commands`, `auto`, `auto-all`, `literate-auto-all` | `Test__Auto.res` | `Auto-IndexedDatatypes`, `Auto-Modules`, `Allto`, `test/interaction/Auto/`, `Mimer-BasicLogic`, `Mimer-Misc` |
 | `C-c C-m` | Elaborate and give | `core-commands` | `Test__ElaborateAndGive.res` | `ElaborateGive` |
 | `C-c C-h` | Helper function type | `core-commands` | `Test__HelperFunctionType.res` | — |
 | `C-c C-f` | Next goal | `goal-navigation` | — | n/a (browser/editor-side navigation, not a distinct Agda command) |

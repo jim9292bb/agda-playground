@@ -11,7 +11,7 @@ import {
 import { ALSMessageRouter, makeLSPTransport, type AgdaIOTCMStatus } from './agda/transport'
 import { commit } from './codemirror/offsets'
 import { getAgdaDocumentVersion, getAgdaGoalById, goalToLegacyRange } from './agda/goal-state'
-import { abortCommand, giveCommand } from './agda/commands'
+import { abortCommand, giveCommand, isAutoAllCommand } from './agda/commands'
 import type { AgdaDiagnostic } from './agda/diagnostics'
 import { setGoalContent } from './agda/editor-mutations'
 import { emitRunningInfo } from './agda/effects'
@@ -49,6 +49,8 @@ export type AgdaCommandOptions = {
   replaceGoals?: boolean,
   /** The document is checked only up to here; see handlers.js's Controller. */
   checkedUpTo?: number,
+  /** Auto on every goal: count the goals it fills in. */
+  autoAll?: boolean,
 }
 
 /** What one command's responses reported, read before the next one runs. */
@@ -59,6 +61,8 @@ export type AgdaCommandResult = {
   internalError: string | null,
   error: string | null,
   solutions: { id: number, expression: string }[] | undefined,
+  /** How many goals Auto filled in, if it ran on every goal. */
+  autoAllGiven: number | undefined,
 }
 
 function throwIfAgdaFailed(result: AgdaCommandResult, filePath: string) {
@@ -587,6 +591,7 @@ export class AgdaController {
     const runOptions: AgdaCommandOptions = {
       pendingGiveGoal: router?.pendingGiveGoal,
       pendingCaseSplitGoal: router?.pendingCaseSplitGoal,
+      autoAll: isAutoAllCommand(interaction),
       ...options,
     }
     if (router) {
@@ -599,6 +604,13 @@ export class AgdaController {
     }, runOptions)
     throwIfAgdaFailed(result, this.currentFilePath)
     if (result.solutions) await this.giveSolutions(result.solutions)
+    // Agda doesn't say how many goals Auto solved.
+    if (result.autoAllGiven !== undefined) this.reportSolved(result.autoAllGiven)
+  }
+
+  private reportSolved(count: number) {
+    const message = count === 0 ? 'No solutions found.' : `${count} goal${count === 1 ? '' : 's'} solved.`
+    this.editorView!.dispatch({ effects: emitRunningInfo.of({ message: `${message}\n`, debugLevel: 1 }) })
   }
 
   /**
@@ -619,8 +631,7 @@ export class AgdaController {
       await this.runAgdaInteraction(giveCommand(goal, range, expression), { pendingGiveGoal: goalToLegacyRange(goal) })
       solved++
     }
-    const message = solved === 0 ? 'No solutions found.' : `${solved} goal${solved === 1 ? '' : 's'} solved.`
-    view.dispatch({ effects: emitRunningInfo.of({ message: `${message}\n`, debugLevel: 1 }) })
+    this.reportSolved(solved)
   }
 
   /**
@@ -819,6 +830,7 @@ export class AgdaController {
     router.lastAgdaError = null
     router.lastAgdaDiagnostics = null
     router.pendingSolutions = undefined
+    router.autoAllGiven = options.autoAll ? 0 : undefined
     router.pendingGiveGoal = options.pendingGiveGoal
     router.pendingCaseSplitGoal = options.pendingCaseSplitGoal
     router.suppressAgdaInternalErrors = options.suppressAgdaInternalErrors ?? false
@@ -848,12 +860,14 @@ export class AgdaController {
         internalError: router.lastAgdaInternalError,
         error: router.lastAgdaError,
         solutions: router.pendingSolutions,
+        autoAllGiven: router.autoAllGiven,
       }
     } finally {
       this.cancelRunningCommand = undefined
       router.suppressAgdaInternalErrors = false
       router.suppressDisplayInfo = false
       router.pendingSolutions = undefined
+      router.autoAllGiven = undefined
       router.pendingGiveGoal = undefined
       router.pendingCaseSplitGoal = undefined
       router.runDiscarded = false

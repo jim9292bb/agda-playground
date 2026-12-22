@@ -39,6 +39,7 @@ function makeController() {
     lastJumpToError: /** @type {any} */ (null),
     pendingCaseSplitGoal: /** @type {any} */ (undefined),
     pendingGiveGoal: /** @type {any} */ (undefined),
+    autoAllGiven: /** @type {number | undefined} */ (undefined),
     runDiscarded: false,
     checkedUpTo: /** @type {number | undefined} */ (undefined),
     goalExpansions: 0,
@@ -672,6 +673,21 @@ describe('ResponseJSONRaw > GiveAction', () => {
     const emitSpec = view.dispatchLog.find(spec =>
       /** @type {any} */ (spec.effects)?.value?.message?.includes('Could not find goal'))
     expect(emitSpec).toBeDefined()
+  })
+
+  it('counts the goals Auto fills in across goals, passing over the ones that are gone', () => {
+    const { view, controller, handlers } = makeSetup('a = ?\nb = ?')
+    view.dispatch(buildGoalTransaction(view.state, [
+      { id: 0, range: [{ start: { pos: 5, line: 1, col: 5 }, end: { pos: 6, line: 1, col: 6 } }] },
+      { id: 1, range: [{ start: { pos: 11, line: 2, col: 5 }, end: { pos: 12, line: 2, col: 6 } }] },
+    ]))
+    controller.autoAllGiven = 0
+    for (const [id, str] of [[0, 'zero'], [7, 'gone'], [1, 'suc zero']]) {
+      handlers.ResponseJSONRaw?.(/** @type {any} */ ({ kind: 'GiveAction', interactionPoint: { id }, giveResult: { str } }))
+    }
+    expect(view.state.doc.toString()).toBe('a = zero\nb = suc zero')
+    expect(controller.autoAllGiven).toBe(2)
+    expect(view.dispatchLog.some(spec => /** @type {any} */ (spec.effects)?.value?.message)).toBe(false)
   })
 })
 

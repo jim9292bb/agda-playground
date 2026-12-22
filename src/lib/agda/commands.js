@@ -111,9 +111,11 @@ export function giveCommand(goal, range, content) {
  * @param {AgdaCommandGoal} goal
  * @param {string} range
  * @param {string} content
+ * @param {boolean} [patternLambda] fill an empty goal of a function type with
+ *   `λ { x → ? }`, which can be case split, instead of `λ x → ?`
  */
-export function refineCommand(goal, range, content) {
-  return `(Cmd_refine_or_intro False ${goal.id} ${range} ${quoted(content)})`
+export function refineCommand(goal, range, content, patternLambda = false) {
+  return `(Cmd_refine_or_intro ${patternLambda ? 'True' : 'False'} ${goal.id} ${range} ${quoted(content)})`
 }
 
 /**
@@ -124,6 +126,20 @@ export function refineCommand(goal, range, content) {
  */
 export function autoOneCommand(normalization, goal, range, content) {
   return `(Cmd_autoOne ${normalization} ${goal.id} ${range} ${quoted(content)})`
+}
+
+/**
+ * Auto on every goal. Agda answers with one GiveAction per goal it solved,
+ * and says nothing about the others.
+ * @param {Normalization} normalization
+ */
+export function autoAllCommand(normalization) {
+  return `(Cmd_autoAll ${normalization})`
+}
+
+/** @param {string} interaction */
+export function isAutoAllCommand(interaction) {
+  return interaction.startsWith('(Cmd_autoAll ')
 }
 
 /**

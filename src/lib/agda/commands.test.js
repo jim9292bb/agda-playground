@@ -13,7 +13,9 @@ import {
   whyInScopeToplevelCommand,
   giveCommand,
   refineCommand,
+  autoAllCommand,
   autoOneCommand,
+  isAutoAllCommand,
   elaborateGiveCommand,
   makeCaseCommand,
   helperFunctionCommand,
@@ -128,6 +130,13 @@ describe('range-taking commands (give/refine/auto/makeCase)', () => {
 
   it('refineCommand', () => {
     expect(refineCommand(goal, 'noRange', 'x')).toBe('(Cmd_refine_or_intro False 3 noRange "x")')
+    expect(refineCommand(goal, 'noRange', '', true)).toBe('(Cmd_refine_or_intro True 3 noRange "")')
+  })
+
+  it('autoAllCommand', () => {
+    expect(autoAllCommand('AsIs')).toBe('(Cmd_autoAll AsIs)')
+    expect(isAutoAllCommand(autoAllCommand('AsIs'))).toBe(true)
+    expect(isAutoAllCommand(autoOneCommand('AsIs', goal, 'noRange', ''))).toBe(false)
   })
 
   it('autoOneCommand', () => {

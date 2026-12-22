@@ -25,6 +25,8 @@ import { formatConstraintRange, formatConstraints } from './constraints'
  * @prop {{id: number, from: number, to: number, text: string} | undefined} [pendingCaseSplitGoal]
  * @prop {{id: number, from: number, to: number, text: string} | undefined} [pendingGiveGoal]
  * @prop {{id: number, expression: string}[] | undefined} [pendingSolutions]
+ * @prop {number | undefined} [autoAllGiven] set only while Auto runs on every
+ *   goal: how many goals it has filled in so far
  * @prop {boolean} runDiscarded
  * @prop {boolean} [doneAborting] set when Agda reports DoneAborting
  * @prop {boolean} [replaceGoals] set for a Load: its InteractionPoints are
@@ -525,6 +527,12 @@ export function makeLSPResponseHandlerMap(controller, editorView) {
         replaced = removeGoalBoundary(editorView, interactionPointId, Boolean(giveResult.paren), fallbackGoal)
       } else {
         console.warn('unhandled give action', giveResult)
+      }
+      if (controller.autoAllGiven !== undefined) {
+        // A goal that is gone is no error here: run again without a Load,
+        // Agda 2.7 and 2.8 also give the goals the last run solved.
+        if (replaced) controller.autoAllGiven++
+        return
       }
       if (!replaced) emitMessage(`Could not find goal ${interactionPointId} in the editor.`)
       controller.pendingGiveGoal = undefined

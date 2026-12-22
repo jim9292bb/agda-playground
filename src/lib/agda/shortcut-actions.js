@@ -11,6 +11,7 @@
  */
 
 import {
+  autoAllCommand,
   autoOneCommand,
   computeCommand,
   computeToplevelCommand,
@@ -129,9 +130,9 @@ export function computeModeForPrefix(prefixCount) {
  */
 function labelForPrefix(shortcut, prefixCount) {
   if (clampPrefix(prefixCount) === 0) return shortcut.label
-  const variant = shortcut.id === 'compute'
-    ? computeModeForPrefix(prefixCount)
-    : normalizationForPrefix(shortcut.id, prefixCount)
+  const variant = shortcut.id === 'compute' ? computeModeForPrefix(prefixCount)
+    : shortcut.id === 'refine' ? 'PatternLambda'
+      : normalizationForPrefix(shortcut.id, prefixCount)
   return variant ? `${shortcut.label} [${variant}]` : shortcut.label
 }
 
@@ -175,8 +176,8 @@ function pendingGoalBookkeeping(host, field) {
  * @param {AgdaShortcutDefinition} shortcut
  * @param {AgdaShortcutHost} host
  * @param {number} [prefixCount] how many `C-u` presses preceded the
- *   shortcut; selects the normalization (or Compute mode) variant, and is
- *   ignored by shortcuts that have none.
+ *   shortcut; selects the normalization (or Compute mode, or Refine's
+ *   lambda) variant, and is ignored by shortcuts that have none.
  */
 export function dispatchAgdaShortcut(shortcut, host, prefixCount = 0) {
   const label = labelForPrefix(shortcut, prefixCount)
@@ -254,12 +255,16 @@ export function dispatchAgdaShortcut(shortcut, host, prefixCount = 0) {
       host.run(label, context => {
         const goal = requireGoal(context)
         pendingGive.set(goal)
-        return refineCommand(goal, context.range, context.input)
+        // Any `C-u` asks for a pattern-matching lambda, as in Emacs.
+        return refineCommand(goal, context.range, context.input, clampPrefix(prefixCount) > 0)
       }, pendingGive.hooks)
       break
     case 'auto':
+      // The goal under the cursor only, else every goal -- as in Emacs and
+      // agda-mode-vscode.
       host.run(label, context => {
-        const goal = requireGoal(context)
+        const goal = context.goal
+        if (!goal) return autoAllCommand(norm)
         pendingGive.set(goal)
         return autoOneCommand(norm, goal, context.range, context.input)
       }, pendingGive.hooks)

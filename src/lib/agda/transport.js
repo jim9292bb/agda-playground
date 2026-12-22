@@ -53,6 +53,9 @@ export class ALSMessageRouter {
      *  response), for the controller to give once the command is done.
      *  @type {{id: number, expression: string}[] | undefined} */
     this.pendingSolutions = undefined
+    /** Set only while Auto runs on every goal: how many it has filled in.
+     *  @type {number | undefined} */
+    this.autoAllGiven = undefined
     /** Set when the document a running command was sent for is replaced
      *  wholesale (another example, chapter, file or tab's version): the
      *  rest of that command's responses describe text that is gone.
