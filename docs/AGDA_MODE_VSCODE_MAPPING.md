@@ -45,7 +45,7 @@ for this browser-hosted single-file Agda playground IDE. Use it before searching
 | Shortcut | agda-mode-vscode command | Browser command |
 | --- | --- | --- |
 | `C-c C-=` | Show constraints | `Cmd_constraints` (no normalization before Agda 2.9) |
-| `C-c C-s` | Solve constraints `[AsIs]` | `Cmd_solveOne AsIs goalId noRange ""` in a goal, else `Cmd_solveAll AsIs` |
+| `C-c C-s` | Solve constraints `[AsIs]` | `Cmd_solveOne Simplified goalId noRange ""` in a goal (Agda lowers its level by one step, so `[AsIs]` and `[Simplified]` are sent one step up), else `Cmd_solveAll AsIs` |
 | `C-c C-?` | Show goals `[AsIs]` | `Cmd_metas AsIs` |
 
 Show constraints renders each constraint as Agda's Emacs mode does in its
@@ -130,7 +130,7 @@ file, no `ert-deftest` anywhere in the Agda repo).
 | `C-c C-o` | Module contents | `query-shortcuts`, `module-contents-submodules` | `Test__ModuleContents.res` | — |
 | `C-c C-w` | Why in scope | `query-shortcuts` | `Test__WhyInScope.res` | — |
 | `C-c C-=` | Show constraints | `constraints-and-goals`, `literate-constraints-and-goals` | — | — |
-| `C-c C-s` | Solve constraints | `constraints-and-goals`, `literate-constraints-and-goals` | `Test__SolveConstraints.res` | — |
+| `C-c C-s` | Solve constraints | `constraints-and-goals`, `solve-in-goal`, `literate-constraints-and-goals` | `Test__SolveConstraints.res` | — |
 | `C-c C-?` | Show goals | `constraints-and-goals`, `literate-constraints-and-goals` | `Test__ShowGoals.res` | — |
 
 Not bound to a shortcut in als-demo today (see "Known gaps" below), but

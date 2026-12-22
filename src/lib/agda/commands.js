@@ -215,11 +215,19 @@ export function solveAllCommand(normalization) {
 
 /**
  * Like solveAllCommand, for one goal only.
- * @param {Normalization} normalization
+ *
+ * Agda lowers the level it gets here by one step (Simplified -> AsIs,
+ * Instantiated -> Simplified; `Cmd_solveOne` in its InteractionTop.hs), since
+ * Emacs counts this command's levels from Simplified. So send one step up,
+ * and `normalization` means the same as for solveAllCommand.
+ * @param {Normalization} normalization the level the solution should have
  * @param {AgdaCommandGoal} goal
  */
 export function solveOneCommand(normalization, goal) {
-  return `(Cmd_solveOne ${normalization} ${goal.id} noRange "")`
+  const level = normalization === 'AsIs' ? 'Simplified'
+    : normalization === 'Simplified' ? 'Instantiated'
+      : normalization
+  return `(Cmd_solveOne ${level} ${goal.id} noRange "")`
 }
 
 /** Flips whether subsequent goal/query output shows implicit `{...}`

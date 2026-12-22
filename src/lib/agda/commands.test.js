@@ -179,6 +179,9 @@ describe('constraints and goals', () => {
 
   it('solveAllCommand / solveOneCommand', () => {
     expect(solveAllCommand('AsIs')).toBe('(Cmd_solveAll AsIs)')
+    // One step up, which Agda takes back: see solveOneCommand.
+    expect(solveOneCommand('AsIs', goal)).toBe('(Cmd_solveOne Simplified 3 noRange "")')
+    expect(solveOneCommand('Simplified', goal)).toBe('(Cmd_solveOne Instantiated 3 noRange "")')
     expect(solveOneCommand('Normalised', goal)).toBe('(Cmd_solveOne Normalised 3 noRange "")')
   })
 })
