@@ -41,8 +41,8 @@ ab eval "(async () => {
   settings.click()
   await new Promise(r => setTimeout(r, 100))
   const commandsTab = Array.from(document.querySelectorAll('.settings-segmented-control button'))
-    .find(button => button.textContent.trim() === 'Commands')
-  if (!commandsTab) throw new Error('Commands segment missing')
+    .find(button => button.textContent.trim() === 'Shortcuts')
+  if (!commandsTab) throw new Error('Shortcuts segment missing')
   commandsTab.click()
   await new Promise(r => setTimeout(r, 100))
   return { ok: true }
@@ -55,7 +55,7 @@ ab eval "(() => {
   if (!row) throw new Error('Load row missing')
   const draft = row.querySelector('input').value
   if (draft !== 'C-c C-g') throw new Error('Expected saved literate override as draft, got: ' + JSON.stringify(draft))
-  if (!row.textContent.includes('Effective: C-c C-g')) throw new Error('Effective binding not overridden: ' + row.textContent)
+  if (!row.textContent.includes('Default C-c C-l')) throw new Error('Row does not show the default it replaces: ' + row.textContent)
   return { ok: true }
 })()"
 echo "PASS override loaded from the literate namespace"
@@ -65,26 +65,26 @@ ab eval "(async () => {
   input.value = 'C-c C-y'
   input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'C-c C-y' }))
   await new Promise(r => setTimeout(r, 100))
-  Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Save shortcuts').click()
+  input.dispatchEvent(new Event('change', { bubbles: true }))
   await new Promise(r => setTimeout(r, 100))
   const lit = JSON.parse(localStorage.getItem('$LIT_KEY') ?? 'null')
   const root = JSON.parse(localStorage.getItem('$ROOT_KEY') ?? 'null')
   if (lit?.load !== 'C-c C-y') throw new Error('Literate key not saved: ' + JSON.stringify(lit))
   if (root?.load !== 'C-c C-j') throw new Error('Root key was touched: ' + JSON.stringify(root))
   const msg = document.querySelector('.settings-message')?.textContent.trim()
-  if (msg !== 'Shortcut overrides saved.') throw new Error('Unexpected message: ' + msg)
+  if (msg !== 'Shortcuts saved.') throw new Error('Unexpected message: ' + msg)
   return { ok: true }
 })()"
 echo "PASS save writes only the literate key"
 
 ab eval "(async () => {
-  Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Reset to defaults').click()
+  Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Reset all').click()
   await new Promise(r => setTimeout(r, 100))
   if (localStorage.getItem('$LIT_KEY') !== null) throw new Error('Literate key not removed')
   const root = JSON.parse(localStorage.getItem('$ROOT_KEY') ?? 'null')
   if (root?.load !== 'C-c C-j') throw new Error('Root key was touched by reset: ' + JSON.stringify(root))
   const msg = document.querySelector('.settings-message')?.textContent.trim()
-  if (msg !== 'Shortcut overrides reset to defaults.') throw new Error('Unexpected message: ' + msg)
+  if (msg !== 'Shortcuts reset to defaults.') throw new Error('Unexpected message: ' + msg)
   const draft = ($LOAD_ROW).querySelector('input').value
   if (draft !== '') throw new Error('Draft not cleared: ' + JSON.stringify(draft))
   return { ok: true }

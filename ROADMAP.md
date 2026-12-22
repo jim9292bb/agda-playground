@@ -495,6 +495,7 @@ keyboard layout.
 - [x] Add a lightweight shortcut settings UI for replacing command bindings.
 - [x] Validate replacement bindings and warn about duplicate Agda command shortcuts.
 - [x] Persist shortcut overrides in browser local storage.
+- [x] Save each replacement when its field is left (no Save button); one that conflicts is not saved and says why.
 - [x] Add a reset-to-default-shortcuts action.
 - [x] Make shortcut help render from the same registry used by the dispatcher.
 - [x] Add a collapsible, scrollable Commands panel rendered from the shortcut registry.

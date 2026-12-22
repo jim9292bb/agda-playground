@@ -1543,15 +1543,8 @@ $effect(() => {
   onToggleImplicitArgs={toggleImplicitArgsFromSettings}
   onToggleIrrelevantArgs={toggleIrrelevantArgsFromSettings}
   {deployProfiles}
-  {runtimeSummary}
-  shortcutDrafts={shortcutOverrideState.drafts}
-  shortcutDraftValidation={shortcutOverrideState.draftValidation}
-  shortcutOverrideMessage={shortcutOverrideState.message}
-  activeAgdaShortcutRegistry={shortcutOverrideState.registry}
-  onSaveShortcutOverrides={shortcutOverrideState.save}
-  onResetShortcutOverrides={shortcutOverrideState.reset}
-  onSetShortcutDraft={shortcutOverrideState.setDraft}
-  onClearShortcutDraft={shortcutOverrideState.clearDraft}
+  {onDeploymentProfileChange}
+  shortcuts={shortcutOverrideState}
 />
 <AboutPanel bind:visible={aboutPanelVisible} {runtimeSummary} />
 {/snippet}

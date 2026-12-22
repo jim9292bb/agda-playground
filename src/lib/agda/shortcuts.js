@@ -340,6 +340,13 @@ function startsWithUniversalArgument(steps) {
   return steps[0]?.ctrl === true && steps[0].key.toLowerCase() === 'u'
 }
 
+/** What the errors below call a shortcut. @param {string} id */
+function shortcutName(id) {
+  if (id === '__unicode-lookup') return 'Unicode lookup'
+  if (id === '__abort') return 'Abort'
+  return agdaShortcutRegistry.find(shortcut => shortcut.id === id)?.label ?? id
+}
+
 /**
  * @param {Record<string, string>} overrides
  * @returns {{valid: boolean, errors: string[]}}
@@ -350,9 +357,9 @@ export function validateAgdaShortcutOverrides(overrides) {
     if (!value.trim()) continue
     const binding = parseAgdaChordBinding(value)
     if (!binding) {
-      errors.push(`${id}: use a chord such as Ctrl-c Ctrl-g, Ctrl-x Ctrl-s, or Ctrl-c Ctrl-x Ctrl-a.`)
+      errors.push(`${shortcutName(id)}: use a chord such as C-c C-g, C-x C-s, or C-c C-x C-a.`)
     } else if (startsWithUniversalArgument(binding.steps ?? [])) {
-      errors.push(`${id}: Ctrl-u is reserved as the normalization prefix and cannot start a shortcut.`)
+      errors.push(`${shortcutName(id)}: C-u is reserved as the normalization prefix and cannot start a shortcut.`)
     }
   }
 
@@ -369,7 +376,7 @@ export function validateAgdaShortcutOverrides(overrides) {
     const identity = sequenceIdentity(entry.steps)
     const previous = byIdentity.get(identity)
     if (previous && previous.id !== entry.id) {
-      errors.push(`${entry.label} is assigned to both ${previous.id} and ${entry.id}.`)
+      errors.push(`${emacsNotation(entry.label)} is assigned to both ${shortcutName(previous.id)} and ${shortcutName(entry.id)}.`)
     } else {
       byIdentity.set(identity, entry)
     }
@@ -379,7 +386,7 @@ export function validateAgdaShortcutOverrides(overrides) {
     for (const b of entries) {
       if (a.id === b.id) continue
       if (isPrefixOf(a.steps, b.steps)) {
-        errors.push(`${a.label} (${a.id}) is a prefix of ${b.label} (${b.id}) and would be ambiguous.`)
+        errors.push(`${emacsNotation(a.label)} (${shortcutName(a.id)}) is a prefix of ${emacsNotation(b.label)} (${shortcutName(b.id)}) and would be ambiguous.`)
       }
     }
   }
@@ -451,5 +458,10 @@ export function findAgdaShortcutById(id, registry) {
  */
 export function formatAgdaShortcutHelpBinding(shortcut) {
   const binding = shortcut.bindings.find(b => b.kind === 'chord') ?? shortcut.bindings[0]
-  return binding.label.replace(/\bCtrl-/g, 'C-').replace(/\bSpace\b/g, 'SPC')
+  return emacsNotation(binding.label)
+}
+
+/** "Ctrl-c Ctrl-Space" as "C-c C-SPC". @param {string} label */
+function emacsNotation(label) {
+  return label.replace(/\bCtrl-/g, 'C-').replace(/\bSpace\b/g, 'SPC')
 }

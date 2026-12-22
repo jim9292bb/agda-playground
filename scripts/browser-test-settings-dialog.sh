@@ -39,7 +39,7 @@ ab eval "(async () => {
   if (!main) throw new Error('Settings panel main layout missing')
   const mainStyle = getComputedStyle(main)
   const columns = mainStyle.gridTemplateColumns.split(' ')
-  if (columns[0] !== '168px' || columns.length < 2) {
+  if (columns[0] !== '150px' || columns.length < 2) {
     throw new Error('Settings panel should use a fixed left segmented-control column')
   }
 
@@ -51,41 +51,30 @@ ab eval "(async () => {
   }
 
   const title = document.querySelector('#settings-panel-title')
-  if (!title || title.textContent.trim() !== 'Playground Settings') {
-    throw new Error('Settings dialog title should describe whole-page settings')
+  if (!title || title.textContent.trim() !== 'Settings') {
+    throw new Error('Settings dialog title missing')
   }
 
   const segmentLabels = Array.from(document.querySelectorAll('.settings-segmented-control button'))
     .map(button => button.textContent.trim())
-  const expectedSegments = ['General', 'Editor', 'Runtime', 'Commands', 'Planned']
+  const expectedSegments = ['General', 'Shortcuts', 'Environment']
   const missingSegments = expectedSegments.filter(section => !segmentLabels.includes(section))
   if (missingSegments.length) {
     throw new Error('Missing settings segments: ' + missingSegments.join(', '))
   }
 
-  const activeTitle = document.querySelector('.settings-section h3')
-  if (!activeTitle || activeTitle.textContent.trim() !== 'General') {
-    throw new Error('Settings should open on the General segment')
-  }
+  if (!document.querySelector('#settings-panel-general')) throw new Error('Settings should open on the General segment')
+  const dead = panel.querySelectorAll('select:disabled').length
+  if (dead) throw new Error('General shows selects that cannot be used: ' + dead)
 
-  const runtimeTab = Array.from(document.querySelectorAll('.settings-segmented-control button'))
-    .find(button => button.textContent.trim() === 'Runtime')
-  if (!runtimeTab) throw new Error('Runtime segment missing')
-  runtimeTab.click()
+  document.querySelector('#settings-tab-environment').click()
   await new Promise(r => setTimeout(r, 100))
-  if (!document.querySelector('.settings-runtime-list')) {
-    throw new Error('Runtime settings list missing')
-  }
+  const current = document.querySelector('.settings-environments [aria-current=true]')
+  if (!current?.textContent.includes('Agda 2.')) throw new Error('The current environment is not shown')
 
-  const commandsTab = Array.from(document.querySelectorAll('.settings-segmented-control button'))
-    .find(button => button.textContent.trim() === 'Commands')
-  if (!commandsTab) throw new Error('Commands segment missing')
-  commandsTab.click()
+  document.querySelector('#settings-tab-shortcuts').click()
   await new Promise(r => setTimeout(r, 100))
-  const commandTitle = document.querySelector('#command-settings-title')
-  if (!commandTitle || commandTitle.textContent.trim() !== 'Commands and shortcuts') {
-    throw new Error('Commands settings section missing')
-  }
+  if (!document.querySelector('#settings-panel-shortcuts')) throw new Error('Shortcuts section missing')
 
   const rows = Array.from(document.querySelectorAll('.shortcut-settings-row'))
   const labels = rows.map(row => row.querySelector('strong')?.textContent?.trim())
@@ -104,11 +93,10 @@ ab eval "(async () => {
   }
 })()"
 
-echo "PASS settings dialog shows whole-page settings"
+echo "PASS settings dialog shows its sections"
 
 ab eval "(async () => {
-  const close = Array.from(document.querySelectorAll('button'))
-    .find(button => button.textContent.trim() === 'Close')
+  const close = document.querySelector('.settings-close-button')
   if (!close) throw new Error('Settings close button missing')
   close.click()
   await new Promise(r => setTimeout(r, 100))

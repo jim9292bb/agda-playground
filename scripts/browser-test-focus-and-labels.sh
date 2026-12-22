@@ -10,8 +10,7 @@
 # - the tab's title stayed the notebook's after switching to the Playground;
 # - picking an example right after typing: undo dropped what was typed too,
 #   and the Queries tab kept showing the old source's results;
-# - Settings showed the (always on) Unicode input as off, and named every
-#   shortcut's controls just "Override" / "Clear";
+# - Settings named every shortcut's controls just "Override" / "Clear";
 # - typing in the command prompt made Svelte warn ownership_invalid_mutation.
 set -euo pipefail
 
@@ -83,22 +82,20 @@ wait_until "Settings is open" "document.querySelector('#settings-tab-general')"
 [[ "$(js "document.querySelector('.settings-panel').textContent.includes('/source.agda')")" == true ]]
 ab eval "(() => { document.querySelector('#settings-tab-general').focus(); return true })()" >/dev/null
 ab press ArrowRight >/dev/null
-wait_until "ArrowRight selects the next tab" "document.activeElement.id === 'settings-tab-editor' && document.querySelector('#settings-panel-editor')"
+wait_until "ArrowRight selects the next tab" "document.activeElement.id === 'settings-tab-shortcuts' && document.querySelector('#settings-panel-shortcuts')"
 ab press End >/dev/null
-wait_until "End selects the last tab" "document.activeElement.id === 'settings-tab-planned'"
+wait_until "End selects the last tab" "document.activeElement.id === 'settings-tab-environment'"
 ab press ArrowRight >/dev/null
 wait_until "the tabs wrap around" "document.activeElement.id === 'settings-tab-general'"
 [[ "$(js "document.querySelectorAll('.settings-panel [role=tab][tabindex=\"0\"]').length")" == 1 ]]
 echo "PASS: the Settings tabs follow the arrow keys"
-ab eval "(() => { document.querySelector('#settings-tab-editor').click(); return true })()" >/dev/null
-wait_until "the Unicode input shows as on" "[...document.querySelectorAll('.settings-toggle-row')].find(r => r.textContent.includes('Unicode input'))?.querySelector('input').checked"
-ab eval "(() => { document.querySelector('#settings-tab-commands').click(); return true })()" >/dev/null
+ab eval "(() => { document.querySelector('#settings-tab-shortcuts').click(); return true })()" >/dev/null
 wait_until "each shortcut's controls are named after it" "(() => {
   const names = [...document.querySelectorAll('.shortcut-settings-row')].flatMap(r => [...r.querySelectorAll('input, button')].map(e => e.getAttribute('aria-label')))
-  return names.length > 4 && names.includes('Override Load shortcut') && names.includes('Clear Load override') && new Set(names).size === names.length
+  return names.length > 4 && names.includes('Load shortcut') && new Set(names).size === names.length
 })()"
 ab press Escape >/dev/null
-echo "PASS: Settings shows the Unicode input as on and names each shortcut's controls"
+echo "PASS: Settings names each shortcut's controls"
 
 # --- Clear, Restart
 start_als

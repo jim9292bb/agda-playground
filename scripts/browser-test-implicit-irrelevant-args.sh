@@ -28,16 +28,10 @@ echo "PASS toggle implicit arguments chord dispatches command"
 
 # Settings panel checkbox should reflect the state flipped once Agda accepted the toggle.
 click_button "Settings"
-ab eval "(() => {
-  const editorTab = Array.from(document.querySelectorAll('.settings-segmented-control button'))
-    .find(button => button.textContent.trim() === 'Editor')
-  if (!editorTab) throw new Error('Editor segment missing')
-  editorTab.click()
-})()"
 ab wait 100 >/dev/null
 
 result="$(ab eval "(() => {
-  const rows = Array.from(document.querySelectorAll('.settings-toggle-row'))
+  const rows = Array.from(document.querySelectorAll('.settings-row'))
   const implicitRow = rows.find(row => row.textContent.includes('Show implicit arguments'))
   const irrelevantRow = rows.find(row => row.textContent.includes('Show irrelevant arguments'))
   if (!implicitRow || !irrelevantRow) throw new Error('toggle rows missing')
@@ -59,7 +53,7 @@ echo "PASS settings checkbox reflects implicit-args toggle state"
 
 # Clicking the irrelevant-args checkbox in Settings should dispatch ToggleIrrelevantArgs.
 ab eval "(() => {
-  const rows = Array.from(document.querySelectorAll('.settings-toggle-row'))
+  const rows = Array.from(document.querySelectorAll('.settings-row'))
   const irrelevantRow = rows.find(row => row.textContent.includes('Show irrelevant arguments'))
   const checkbox = irrelevantRow.querySelector('input[type=checkbox]')
   checkbox.click()
@@ -70,7 +64,7 @@ wait_for_log_contains "Toggle irrelevant arguments finished." 10000
 assert_log_contains "Toggle irrelevant arguments finished." "settings checkbox click sends ToggleIrrelevantArgs"
 
 result="$(ab eval "(() => {
-  const rows = Array.from(document.querySelectorAll('.settings-toggle-row'))
+  const rows = Array.from(document.querySelectorAll('.settings-row'))
   const irrelevantRow = rows.find(row => row.textContent.includes('Show irrelevant arguments'))
   const checkbox = irrelevantRow.querySelector('input[type=checkbox]')
   return { irrelevant: checkbox.checked }

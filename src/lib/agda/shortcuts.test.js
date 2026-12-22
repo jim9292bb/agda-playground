@@ -77,19 +77,19 @@ describe('validateAgdaShortcutOverrides', () => {
   it('rejects an override that parses invalidly', () => {
     const result = validateAgdaShortcutOverrides({ load: 'not a chord' })
     expect(result.valid).toBe(false)
-    expect(result.errors.some(e => e.startsWith('load:'))).toBe(true)
+    expect(result.errors.some(e => e.startsWith('Load:'))).toBe(true)
   })
 
   it('flags an exact duplicate across two shortcuts', () => {
     const result = validateAgdaShortcutOverrides({ refine: 'C-c C-l' })
     expect(result.valid).toBe(false)
-    expect(result.errors.some(e => e.includes('load') && e.includes('refine'))).toBe(true)
+    expect(result.errors.some(e => e === 'C-c C-l is assigned to both Load and Refine.')).toBe(true)
   })
 
   it('flags a prefix conflict with the reserved abort sequence', () => {
     const result = validateAgdaShortcutOverrides({ refine: 'C-c C-x' })
     expect(result.valid).toBe(false)
-    expect(result.errors.some(e => e.includes('__abort'))).toBe(true)
+    expect(result.errors.some(e => e.includes('Abort'))).toBe(true)
   })
 
   it('flags a prefix conflict with the reserved Unicode lookup sequence', () => {
@@ -98,13 +98,13 @@ describe('validateAgdaShortcutOverrides', () => {
     // strict prefix of it and would be ambiguous.
     const result = validateAgdaShortcutOverrides({ refine: 'C-x' })
     expect(result.valid).toBe(false)
-    expect(result.errors.some(e => e.includes('__unicode-lookup'))).toBe(true)
+    expect(result.errors.some(e => e.includes('Unicode lookup'))).toBe(true)
   })
 
   it('rejects an override that starts with the reserved C-u prefix', () => {
     const result = validateAgdaShortcutOverrides({ load: 'C-u C-l' })
     expect(result.valid).toBe(false)
-    expect(result.errors.some(e => e.includes('Ctrl-u is reserved'))).toBe(true)
+    expect(result.errors.some(e => e.includes('C-u is reserved'))).toBe(true)
   })
 
   it('still allows u as a later chord step', () => {

@@ -1,6 +1,6 @@
 <script>
 import { tick } from 'svelte'
-import { resolveProfileLibraries } from '$lib/controller.svelte'
+import { describeEnvironment } from '$lib/agda/environments'
 import { alsStatusMeta } from '$lib/agda/als-status'
 
 /**
@@ -28,14 +28,7 @@ const progress = $derived.by(() => {
   return ''
 })
 
-/** @param {import('$lib/controller.svelte').DeployProfile} profile */
-function describe(profile) {
-  const libs = resolveProfileLibraries(profile)
-    .map(lib => [lib.label ?? lib.name, lib.version].filter(Boolean).join(' '))
-  return { name: `Agda ${profile.als}`, libs: libs.join(' · '), summary: [`Agda ${profile.als}`, ...libs].join(' · ') }
-}
-
-const environments = $derived(deployProfiles.map(profile => ({ label: profile.label, ...describe(profile) })))
+const environments = $derived(deployProfiles.map(describeEnvironment))
 const current = $derived(environments.find(e => e.label === agdaController.selectedProfileLabel) ?? environments[0])
 const switching = $derived(agdaController.alsWorkerStatus === 'loading' || agdaController.alsWorkerStatus === 'deactivating')
 

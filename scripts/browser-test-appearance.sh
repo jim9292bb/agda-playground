@@ -66,7 +66,7 @@ set_appearance() {
   })()" >/dev/null
   ab wait 300 >/dev/null
   ab eval "(() => {
-    const select = Array.from(document.querySelectorAll('.settings-field')).find(f => f.textContent.includes('Appearance'))?.querySelector('select')
+    const select = Array.from(document.querySelectorAll('.settings-row')).find(f => f.textContent.includes('Appearance'))?.querySelector('select')
     if (!select) throw new Error('Appearance select not found')
     select.value = '$1'
     select.dispatchEvent(new Event('change', { bubbles: true }))

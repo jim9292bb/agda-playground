@@ -23,8 +23,8 @@ ab eval "(async () => {
   await new Promise(r => setTimeout(r, 100))
 
   const commandsTab = Array.from(document.querySelectorAll('.settings-segmented-control button'))
-    .find(button => button.textContent.trim() === 'Commands')
-  if (!commandsTab) throw new Error('Commands segment missing')
+    .find(button => button.textContent.trim() === 'Shortcuts')
+  if (!commandsTab) throw new Error('Shortcuts segment missing')
   commandsTab.click()
   await new Promise(r => setTimeout(r, 100))
 
@@ -37,6 +37,7 @@ ab eval "(async () => {
     if (!input) throw new Error(label + ' shortcut input missing')
     input.value = value
     input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
     return row
   }
 
@@ -45,36 +46,19 @@ ab eval "(async () => {
   const whyInScopeRow = setOverride('Why in scope', 'Ctrl-c Ctrl-u')
   await new Promise(r => setTimeout(r, 100))
 
-  const save = Array.from(document.querySelectorAll('button'))
-    .find(button => button.textContent.trim() === 'Save shortcuts')
-  if (!save) throw new Error('Save shortcuts button missing')
-  if (save.disabled) throw new Error('Save shortcuts should be enabled')
-  save.click()
-  await new Promise(r => setTimeout(r, 100))
-
   const stored = JSON.parse(localStorage.getItem('agda-playground.shortcut-overrides.v1') || '{}')
   if (stored.load !== 'Ctrl-c Ctrl-g') throw new Error('Load shortcut override was not stored')
   if (stored.give !== 'Ctrl-c Ctrl-y') throw new Error('Give shortcut override was not stored')
   if (stored['why-in-scope'] !== 'Ctrl-c Ctrl-u') throw new Error('Why in scope shortcut override was not stored')
-  const loadEffective = loadRow.textContent
-  const giveEffective = giveRow.textContent
-  const whyInScopeEffective = whyInScopeRow.textContent
-  if (!loadEffective.includes('Effective: C-c C-g')) {
-    throw new Error('Load effective shortcut did not update: ' + loadEffective)
-  }
-  if (!giveEffective.includes('Effective: C-c C-y')) {
-    throw new Error('Give effective shortcut did not update: ' + giveEffective)
-  }
-  if (!whyInScopeEffective.includes('Effective: C-c C-u')) {
-    throw new Error('Why in scope effective shortcut did not update: ' + whyInScopeEffective)
+  for (const [row, was] of [[loadRow, 'C-c C-l'], [giveRow, 'C-c C-SPC'], [whyInScopeRow, 'C-c C-w']]) {
+    if (!row.textContent.includes('Default ' + was)) throw new Error('Row does not show the default it replaces: ' + row.textContent)
   }
 
-  const close = Array.from(document.querySelectorAll('button'))
-    .find(button => button.textContent.trim() === 'Close')
+  const close = document.querySelector('.settings-close-button')
   if (!close) throw new Error('Settings close button missing')
   close.click()
   await new Promise(r => setTimeout(r, 100))
-  return { ok: true, stored, loadEffective, giveEffective, whyInScopeEffective }
+  return { ok: true, stored }
 })()"
 
 echo "PASS Load, Give, and Why in scope shortcut overrides save and update Settings"
@@ -142,8 +126,8 @@ echo "PASS overridden Ctrl-c Ctrl-u triggers Why in scope"
 
 # Conflict detection: overriding Refine to duplicate Case split's default
 # chord (still untouched at this point in the script — Load/Give/Why-in-scope
-# were already moved off their defaults above) must disable Save and name
-# both shortcuts in the error message.
+# were already moved off their defaults above) must not be saved, and the row
+# names both shortcuts.
 ab eval "(async () => {
   const settings = Array.from(document.querySelectorAll('button'))
     .find(button => button.textContent.trim() === 'Settings' || (button.getAttribute('aria-label') || '').trim() === 'Settings')
@@ -152,8 +136,8 @@ ab eval "(async () => {
   await new Promise(r => setTimeout(r, 100))
 
   const commandsTab = Array.from(document.querySelectorAll('.settings-segmented-control button'))
-    .find(button => button.textContent.trim() === 'Commands')
-  if (!commandsTab) throw new Error('Commands segment missing')
+    .find(button => button.textContent.trim() === 'Shortcuts')
+  if (!commandsTab) throw new Error('Shortcuts segment missing')
   commandsTab.click()
   await new Promise(r => setTimeout(r, 100))
 
@@ -163,32 +147,28 @@ ab eval "(async () => {
   const input = row.querySelector('input')
   input.value = 'Ctrl-c Ctrl-c'
   input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'Ctrl-c Ctrl-c' }))
+  input.dispatchEvent(new Event('change', { bubbles: true }))
   await new Promise(r => setTimeout(r, 100))
 
-  const save = Array.from(document.querySelectorAll('button'))
-    .find(button => button.textContent.trim() === 'Save shortcuts')
-  if (!save) throw new Error('Save shortcuts button missing')
-  if (!save.disabled) throw new Error('Save shortcuts should be disabled on a conflicting override')
-
-  const message = document.querySelector('.settings-message')?.textContent ?? ''
-  if (!message.includes('case-split') || !message.includes('refine')) {
+  const stored = JSON.parse(localStorage.getItem('agda-playground.shortcut-overrides.v1') || '{}')
+  if (stored.refine) throw new Error('A conflicting override was saved: ' + stored.refine)
+  const message = row.querySelector('.shortcut-settings-error')?.textContent ?? ''
+  if (!message.includes('Case split') || !message.includes('Refine')) {
     throw new Error('Conflict error message did not name both shortcuts: ' + message)
   }
 
   // Clear the conflicting draft so it doesn't linger in localStorage.
-  const clear = Array.from(row.querySelectorAll('button'))
-    .find(button => button.textContent.trim() === 'Clear')
-  if (!clear) throw new Error('Refine clear button missing')
-  clear.click()
+  const reset = row.querySelector('button')
+  if (!reset) throw new Error('Refine reset button missing')
+  reset.click()
   await new Promise(r => setTimeout(r, 100))
 
-  const close = Array.from(document.querySelectorAll('button'))
-    .find(button => button.textContent.trim() === 'Close')
+  const close = document.querySelector('.settings-close-button')
   if (!close) throw new Error('Settings close button missing')
   close.click()
   await new Promise(r => setTimeout(r, 100))
   return { ok: true, message }
 })()"
 
-echo "PASS conflicting override (duplicate of Load) disables Save"
+echo "PASS conflicting override (duplicate of Case split) is not saved"
 echo "browser-test-shortcut-overrides: PASS"

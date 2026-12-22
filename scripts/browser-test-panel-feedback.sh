@@ -97,19 +97,19 @@ tabs_json() { ab tab list --json; }
 first_tab() { tabs_json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{console.log(JSON.parse(s).data.tabs[0].tabId)})'; }
 extra_tabs() { tabs_json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{console.log(JSON.parse(s).data.tabs.slice(1).map(t=>t.tabId).join(" "))})'; }
 
-# Sets the draft of row `$1` to `$2` in the Settings > Commands panel and saves.
+# Sets the draft of row `$1` to `$2` in the Settings > Shortcuts and leaves the field, which saves it.
 save_override() {
   local row_json val_json; row_json="$(json_string "$1")"; val_json="$(json_string "$2")"
   ab eval "(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms))
     const settings = Array.from(document.querySelectorAll('button')).find(b => (b.getAttribute('aria-label') || b.textContent || '').trim() === 'Settings')
     settings.click(); await sleep(150)
-    Array.from(document.querySelectorAll('.settings-segmented-control button')).find(b => b.textContent.trim() === 'Commands').click(); await sleep(150)
+    Array.from(document.querySelectorAll('.settings-segmented-control button')).find(b => b.textContent.trim() === 'Shortcuts').click(); await sleep(150)
     const row = Array.from(document.querySelectorAll('.shortcut-settings-row')).find(r => r.querySelector('strong')?.textContent?.trim() === $row_json)
     if (!row) throw new Error('row missing ' + $row_json)
     const input = row.querySelector('input'); input.value = $val_json
     input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: $val_json })); await sleep(100)
-    Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Save shortcuts').click(); await sleep(150)
+    input.dispatchEvent(new Event('change', { bubbles: true })); await sleep(150)
     const msg = document.querySelector('.settings-message')?.textContent.trim()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     return msg + ' | stored=' + localStorage.getItem('$KEY')
